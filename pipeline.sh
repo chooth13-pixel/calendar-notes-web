@@ -3,7 +3,7 @@
 #
 # The reminder-web pipeline. Stages run fastest first, and a failing stage stops the run.
 #
-#   Stage 1, quick checks: type check, lint with code analysis, security scan.
+#   Stage 1, quick checks: format check, type check, lint with code analysis, security scan.
 #   Stage 2, unit tests:   with a coverage report that never stops the run.
 #
 # Run it from anywhere: ./pipeline.sh
@@ -67,6 +67,8 @@ start_stage() {
 ### Pipeline execution
 start_stage "Stage 1: quick checks"
 # "--silent" hides npm's own extra lines.
+# The format check goes first because it is the cheapest check.
+step "Format check" npm run --silent format:check
 step "Type check" npm run --silent typecheck
 step "Lint and code analysis" npm run --silent lint
 step "Security scan of the libraries" npm run --silent audit

@@ -13,6 +13,8 @@ npm run dev
 ## Checks
 | Command | What it does |
 |---|---|
+| `npm run format:check` | Checks the code layout with Prettier and changes nothing. Markdown is left out |
+| `npm run format` | Fixes the code layout in place |
 | `npm run typecheck` | Type check with TypeScript |
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings and shows the rest |
@@ -30,7 +32,7 @@ Stages run fastest first, and a failing stage stops the run.
 
 | Stage | What runs | What stops the run |
 |---|---|---|
-| 1. Quick checks | `npm run typecheck`, `npm run lint`, `npm run audit` | A type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
+| 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.

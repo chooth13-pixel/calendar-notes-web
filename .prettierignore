@@ -1,0 +1,7 @@
+# Markdown is left out of the format check.
+*.md
+
+# Generated files.
+dist/
+coverage/
+package-lock.json
