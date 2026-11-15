@@ -5,6 +5,7 @@
 #
 #   Stage 1, quick checks: format check, type check, lint with code analysis, security scan.
 #   Stage 2, unit tests:   with a coverage report that never stops the run.
+#   Stage 3, build:        the web image, on the main branch only.
 #
 # Run it from anywhere: ./pipeline.sh
 
@@ -76,6 +77,16 @@ step "Security scan of the libraries" npm run --silent audit
 start_stage "Stage 2: unit tests"
 step "Unit tests with coverage" npm run --silent test
 
-end_stage
+branch=$(git branch --show-current)
+
+if [ "$branch" = "main" ]; then
+  start_stage "Stage 3: build"
+  step "Build the image" docker build -t reminder-web:build .
+  end_stage
+else
+  end_stage
+  echo
+  echo "SKIPPED: Stage 3: build. It runs only on the main branch, and this branch is \"$branch\"."
+fi
 echo
 echo "Pipeline passed ($((SECONDS - run_start))s)."
