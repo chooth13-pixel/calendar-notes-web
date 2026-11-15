@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# The line above tells the system to run this file with bash.
+#
+# The reminder-web pipeline. Stages run fastest first, and a failing stage stops the run.
+#
+#   Stage 1, quick checks: type check, lint with code analysis, security scan.
+#   Stage 2, unit tests:   with a coverage report that never stops the run.
+#
+# Run it from anywhere: ./pipeline.sh
+
+
+### Pipeline definitions
+
+# (-u) treat an unset variable as an error, and (-o pipefail) treat a chain of commands joined by "|" fail when any command in it fails.
+set -uo pipefail
+
+# Move to the folder this script lives in, so it works from any folder.
+cd "$(dirname "$0")"
+
+# Remember when the run started. SECONDS is bash's built-in timer.
+run_start=$SECONDS
+
+# The name of the stage that is running. Empty until the first stage starts.
+stage=""
+
+# When the running stage started, in seconds on the same timer.
+stage_start=0
+
+# step: runs one step of a stage. A failing step ends the whole run.
+# Use it as: step "<name>" <command> <arguments>
+step() {
+  # Keep the first argument as the step's name, visible only in this function.
+  local name=$1
+  # Drop the name from the arguments, so only the command is left.
+  shift
+  echo
+  echo "--- $name"
+  # Run the command. The "!" makes the block below run only when it fails.
+  if ! "$@"; then
+    echo
+    echo "FAILED: $stage, at \"$name\". The run stops here."
+    # End the script with exit code 1, which means failure.
+    exit 1
+  fi
+}
+
+# end_stage: prints the result and time of the stage that just finished.
+end_stage() {
+  # Do nothing when no stage has started yet (the name is still empty).
+  if [ -n "$stage" ]; then
+    echo
+    echo "PASSED: $stage ($((SECONDS - stage_start))s)"
+  fi
+}
+
+# start_stage: closes the stage before, then starts a new one.
+# Use it as: start_stage "<name>"
+start_stage() {
+  # Print the result of the stage before, if there was one.
+  end_stage
+  stage=$1
+  stage_start=$SECONDS
+  echo
+  echo "=== $stage"
+}
+
+### Pipeline execution
+start_stage "Stage 1: quick checks"
+# "--silent" hides npm's own extra lines.
+step "Type check" npm run --silent typecheck
+step "Lint and code analysis" npm run --silent lint
+step "Security scan of the libraries" npm run --silent audit
+
+start_stage "Stage 2: unit tests"
+step "Unit tests with coverage" npm run --silent test
+
+end_stage
+echo
+echo "Pipeline passed ($((SECONDS - run_start))s)."

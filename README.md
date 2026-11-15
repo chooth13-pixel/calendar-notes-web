@@ -2,9 +2,6 @@
 
 The React app, served by nginx. It owns the seed data.
 
-## Pipeline 
-A plain local script in this repo. It runs quick checks, unit tests and the image build.
-
 ## Getting started
 Needs Node 24 or later.
 
@@ -21,6 +18,22 @@ npm run dev
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report |
 | `npm run build` | Builds the site into `dist/` |
+
+## Pipeline
+A plain local script in this repo, `pipeline.sh`. Run it by hand from the root of this repo:
+
+```sh
+./pipeline.sh
+```
+
+Stages run fastest first, and a failing stage stops the run.
+
+| Stage | What runs | What stops the run |
+|---|---|---|
+| 1. Quick checks | `npm run typecheck`, `npm run lint`, `npm run audit` | A type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
+| 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
+
+The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ## Image
 The site is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
