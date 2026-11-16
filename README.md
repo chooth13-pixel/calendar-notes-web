@@ -21,6 +21,8 @@ npm run dev
 | `npm test` | Unit tests with Vitest, with a coverage report |
 | `npm run build` | Builds the site into `dist/` |
 
+`package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
+
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. Run it by hand from the root of this repo:
 
