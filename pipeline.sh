@@ -7,6 +7,7 @@
 #   Stage 2, unit tests:   with a coverage report that never stops the run.
 #   Stage 3, build:        the web image and a security scan of it, on the main branch only.
 #                          A passing image gets the next version, and is pushed to the registry.
+#                          The version is then sent to reminder-manifest as a test version.
 #
 # Run it from anywhere: ./pipeline.sh
 
@@ -69,6 +70,10 @@ start_stage() {
 # The local image registry that the versioned image is pushed to.
 registry="localhost:5001"
 
+# The folder of the reminder-manifest repo, which receives the test version.
+# It is the folder next to this one, unless MANIFEST_REPO names another.
+manifest_repo="${MANIFEST_REPO:-../reminder-manifest}"
+
 # The version this run gives out. Empty until next_version has run.
 version=""
 
@@ -111,6 +116,64 @@ push_image() {
   docker tag reminder-web:build "$image" && docker push "$image"
 }
 
+# write_test_version: makes the test branch in a temporary folder and commits the new version on it.
+# Use it as: write_test_version "<branch>" "<temporary folder>"
+write_test_version() {
+  local test_branch=$1
+  local workbench=$2
+  # The file in reminder-manifest that names the web version to run.
+  local file="$workbench/prod/kustomization.yaml"
+  # "git worktree add" shows a branch in a second folder, so the repo's own folder is never touched.
+  # "-b" makes the new branch, and "main" is the branch it starts from.
+  git -C "$manifest_repo" worktree add --quiet -b "$test_branch" "$workbench" main || return 1
+  # The file must name exactly one version, so the right line is the one that changes.
+  if [ "$(grep -c 'newTag:' "$file")" != "1" ]; then
+    echo "Expected exactly one \"newTag:\" line in prod/kustomization.yaml."
+    return 1
+  fi
+  # Replace what follows "newTag:" with the new version. "-i.bak" edits the file in place and keeps a copy.
+  sed -i.bak -E "s/^([[:space:]]*newTag:[[:space:]]*).*/\1$version/" "$file" || return 1
+  rm "$file.bak"
+  # "git diff --quiet" succeeds when nothing changed, which means main already has this version.
+  if git -C "$workbench" diff --quiet; then
+    echo "The main branch of reminder-manifest already has version $version."
+    return 1
+  fi
+  git -C "$workbench" commit --quiet --all --message "Offer web version $version for testing"
+}
+
+# send_test_version: sends this run's version to reminder-manifest as a test version.
+# The test version is one commit on its own branch, such as test/web-0.1.4, made from the main branch.
+# The main branch and the promoted desired state are not changed.
+send_test_version() {
+  local test_branch="test/web-$version"
+  local workbench
+  # "git rev-parse --verify" succeeds only when the named branch exists.
+  # "2>&1" hides git's own error line too, because the line below says it more clearly.
+  if ! git -C "$manifest_repo" rev-parse --verify --quiet refs/heads/main >/dev/null 2>&1; then
+    echo "No reminder-manifest repo with a main branch at \"$manifest_repo\"."
+    return 1
+  fi
+  if git -C "$manifest_repo" rev-parse --verify --quiet "refs/heads/$test_branch" >/dev/null; then
+    echo "reminder-manifest already has a branch named $test_branch."
+    return 1
+  fi
+  # "mktemp -d" makes a new, empty temporary folder and prints its path.
+  workbench=$(mktemp -d) || return 1
+  if write_test_version "$test_branch" "$workbench"; then
+    # The commit is kept in the repo, so the temporary folder can go.
+    git -C "$manifest_repo" worktree remove "$workbench"
+    echo "Sent: branch $test_branch in reminder-manifest."
+  else
+    # A test version that could not be written leaves nothing behind: no folder and no branch.
+    git -C "$manifest_repo" worktree remove --force "$workbench" 2>/dev/null
+    rm -rf "$workbench"
+    git -C "$manifest_repo" branch --quiet -D "$test_branch" 2>/dev/null
+    echo "The test version was not sent. Image $version is in the registry, and a new test version needs a new commit."
+    return 1
+  fi
+}
+
 ### Pipeline execution
 start_stage "Stage 1: quick checks"
 # "--silent" hides npm's own extra lines.
@@ -132,12 +195,12 @@ if [ "$branch" = "main" ]; then
   if [ -n "$(git status --porcelain)" ]; then
     end_stage
     echo
-    echo "SKIPPED: build, scan, version and push. This folder has uncommitted changes, and a version must match a commit."
+    echo "SKIPPED: build, scan, version, push and test version. This folder has uncommitted changes, and a version must match a commit."
   elif [ -n "$(commit_version)" ]; then
     # One version per commit: a new image needs a new commit.
     end_stage
     echo
-    echo "SKIPPED: build, scan, version and push. This commit already has version $(commit_version), and a new version needs a new commit."
+    echo "SKIPPED: build, scan, version, push and test version. This commit already has version $(commit_version), and a new version needs a new commit."
   else
     step "Build the image" docker build -t reminder-web:build .
     # The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
@@ -150,9 +213,11 @@ if [ "$branch" = "main" ]; then
     step "Push the image" push_image
     # The tag goes on last, so it only marks a version that reached the registry.
     step "Tag the commit" git tag "v$version"
+    # The test version goes after the tag, so one that fails still never lets the version be reused.
+    step "Send the test version" send_test_version
     end_stage
     echo
-    echo "Version $version is in the registry."
+    echo "Version $version is in the registry, and its test version is in reminder-manifest."
   fi
 else
   end_stage

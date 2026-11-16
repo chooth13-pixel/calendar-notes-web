@@ -36,11 +36,25 @@ Stages run fastest first, and a failing stage stops the run.
 |---|---|---|
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | For a new commit with no uncommitted changes: `docker build -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged | A failing image build, a high or critical security finding in the image, a failing push, or a version that the registry already has. Lower findings are only shown |
+| 3. Build | For a new commit with no uncommitted changes: `docker build -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `reminder-manifest` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
 
-Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev) and a local image registry at `localhost:5001`. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
+Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `reminder-manifest` repo. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
 
-The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push and the tag) when the folder has uncommitted changes, or when the commit already has a version. The run still passes.
+The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the folder has uncommitted changes, or when the commit already has a version. The run still passes.
+
+### Test version
+The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `reminder-manifest`, from that repo's main branch, with one commit that sets `newTag` in `prod/kustomization.yaml` to the new version.
+
+- The script looks for `reminder-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
+- The branch is written in a temporary folder (a git worktree), so the `reminder-manifest` folder itself is never touched, whatever branch it is on.
+- The main branch of `reminder-manifest` and the promoted desired state are not changed. A test version is only an offer.
+- If the test version can't be sent, the run fails and no branch is left behind. The image stays in the registry and its version is not reused, so a new test version needs a new commit.
+
+List the test versions that are waiting:
+
+```sh
+git -C <manifest-dir> branch --list 'test/*'
+```
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
