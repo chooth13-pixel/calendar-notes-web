@@ -8,6 +8,8 @@ RUN npm run build
 
 # Stage 2: serve the built site with nginx
 FROM nginx:stable-alpine
+# Update the system packages, so fixes newer than the base image are included.
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

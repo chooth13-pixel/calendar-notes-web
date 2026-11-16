@@ -34,9 +34,9 @@ Stages run fastest first, and a failing stage stops the run.
 |---|---|---|
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | `docker build -t reminder-web:build .` | A failing image build |
+| 3. Build | `docker build -t reminder-web:build .`, then a Trivy scan of the image | A failing image build, or a high or critical security finding in the image. Lower findings are only shown |
 
-Stage 3 runs only on the main branch, and needs Docker. A run on any other branch ends after the unit tests. The build names the image `reminder-web:build`, with no version, and pushes nothing.
+Stage 3 runs only on the main branch, and needs Docker and [Trivy](https://trivy.dev). A run on any other branch ends after the unit tests. The build names the image `reminder-web:build`, with no version, and pushes nothing. The first scan downloads Trivy's list of known problems, so it takes longer.
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 

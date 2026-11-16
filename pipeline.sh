@@ -5,7 +5,7 @@
 #
 #   Stage 1, quick checks: format check, type check, lint with code analysis, security scan.
 #   Stage 2, unit tests:   with a coverage report that never stops the run.
-#   Stage 3, build:        the web image, on the main branch only.
+#   Stage 3, build:        the web image and a security scan of it, on the main branch only.
 #
 # Run it from anywhere: ./pipeline.sh
 
@@ -82,6 +82,12 @@ branch=$(git branch --show-current)
 if [ "$branch" = "main" ]; then
   start_stage "Stage 3: build"
   step "Build the image" docker build -t reminder-web:build .
+  # The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
+  # "--scanners vuln" looks only for known security problems, and "--exit-code" is what Trivy returns when it finds any.
+  # First pass: show the lower findings. It never stops the run.
+  step "Scan the image, lower findings" trivy image --scanners vuln --severity UNKNOWN,LOW,MEDIUM --exit-code 0 reminder-web:build
+  # Second pass: a high or critical finding stops the run.
+  step "Scan the image, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 reminder-web:build
   end_stage
 else
   end_stage
