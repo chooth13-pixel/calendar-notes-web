@@ -34,30 +34,30 @@ Stages run fastest first, and a failing stage stops the run.
 |---|---|---|
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | `docker build -t reminder-web:build .`, then a Trivy scan of the image | A failing image build, or a high or critical security finding in the image. Lower findings are only shown |
+| 3. Build | For a new commit with no uncommitted changes: `docker build -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged | A failing image build, a high or critical security finding in the image, a failing push, or a version that the registry already has. Lower findings are only shown |
 
-Stage 3 runs only on the main branch, and needs Docker and [Trivy](https://trivy.dev). A run on any other branch ends after the unit tests. The build names the image `reminder-web:build`, with no version, and pushes nothing. The first scan downloads Trivy's list of known problems, so it takes longer.
+Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev) and a local image registry at `localhost:5001`. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
+
+The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push and the tag) when the folder has uncommitted changes, or when the commit already has a version. The run still passes.
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ## Image
 The site is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
 
-The image version is the `version` in `package.json`. A version is never reused, so raise it before building a new image.
+The pipeline gives each image its version (see Pipeline). A version has three numbers: major, minor and patch.
 
-Run these from the root of this repo, with `<version>` replaced by that version.
+- Major and minor are set by hand, as the `version` in `package.json`. Its patch number is not used.
+- The patch number is automatic. A passing run on the main branch takes the newest `v<major>.<minor>.<patch>` tag in git and adds one. The first version of a new major or minor ends in 0.
+- One version per commit. A commit that already has a version gets no second one, so a new image needs a new commit.
+- A version is never reused. The run fails when the registry already has the version it worked out.
 
-Build the image:
+List the versions given out so far, newest first:
 ```sh
-docker build -t localhost:5001/reminder-web:<version> .
+git tag --list 'v*' --sort=-version:refname
 ```
 
-Push it to the registry:
-```sh
-docker push localhost:5001/reminder-web:<version>
-```
-
-Check that the registry has it:
+Check which versions the registry has:
 ```sh
 curl -s http://localhost:5001/v2/reminder-web/tags/list
 ```
