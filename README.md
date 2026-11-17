@@ -45,7 +45,7 @@ Stages run fastest first, and a failing stage stops the run.
 
 Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `reminder-manifest` repo. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
 
-The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the folder has uncommitted changes, or when the commit already has a version. The run still passes.
+The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
 
 ### Test version
 The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `reminder-manifest`, from that repo's main branch, with one commit that sets `newTag` in `prod/kustomization.yaml` to the new version.
