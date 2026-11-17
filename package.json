@@ -11,7 +11,9 @@
     "audit": "npm audit --audit-level=high",
     "test": "vitest run --coverage",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "format:pipeline": "prettier --write --plugin=prettier-plugin-sh pipeline.sh",
+    "format:check:pipeline": "prettier --check --plugin=prettier-plugin-sh pipeline.sh"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -32,6 +34,7 @@
     "globals": "^17.14.0",
     "jsdom": "^31.0.0",
     "prettier": "3.10.1",
+    "prettier-plugin-sh": "0.20.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",
     "vite": "^8.3.7",

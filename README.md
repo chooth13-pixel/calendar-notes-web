@@ -20,6 +20,10 @@ npm run dev
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report |
 | `npm run build` | Builds the site into `dist/` |
+| `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
+| `npm run format:pipeline` | Fixes the layout of `pipeline.sh` in place |
+
+The app's `format:check` and `format` leave `.sh` files out. Only the two pipeline commands load the shell plugin.
 
 `package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
 
@@ -34,6 +38,7 @@ Stages run fastest first, and a failing stage stops the run.
 
 | Stage | What runs | What stops the run |
 |---|---|---|
+| 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
 | 3. Build | For a new commit with no uncommitted changes: `docker build -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `reminder-manifest` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
