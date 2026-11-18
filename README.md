@@ -17,7 +17,7 @@ npm run dev
 | `npm run format` | Fixes the code layout in place |
 | `npm run typecheck` | Type check with TypeScript |
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
-| `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings and shows the rest |
+| `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
@@ -26,6 +26,19 @@ npm run dev
 The app's `format:check` and `format` leave `.sh` files out. Only the two pipeline commands load the shell plugin.
 
 `package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
+
+### Allow list
+`npm run audit` runs `scripts/audit-check.js`, which runs `npm audit` and lists each advisory (vulnerability) once, with its severity and package. A package that is flagged only because it pulls in a flagged package isn't listed again.
+
+Sometimes a high or critical advisory has no fixed version yet. After its risk to this repo has been reviewed, it can go on the allow list, `audit-allow.json`, so it doesn't stop every run. Each entry has:
+
+| Field | What it holds |
+|---|---|
+| `id` | The advisory ID, such as `GHSA-xxxx-xxxx-xxxx`, from the end of the advisory's link |
+| `reason` | Why the risk is accepted for now |
+| `until` | The last day the skip counts, as `YYYY-MM-DD`. After it, the advisory stops the run again until it is reviewed |
+
+Every other high or critical advisory still stops the run. An entry for an advisory that no longer shows up is ignored, so remove it once the fixed version is in.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. Run it by hand from the root of this repo:

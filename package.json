@@ -8,7 +8,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "audit": "npm audit --audit-level=high",
+    "audit": "node scripts/audit-check.js",
     "test": "vitest run --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
