@@ -47,6 +47,23 @@ A plain local script in this repo, `pipeline.sh`. Run it by hand from the root o
 ./pipeline.sh
 ```
 
+### Starting on main
+Git hooks in `.githooks/` start the pipeline on their own whenever a change reaches the main branch: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A commit on any other branch starts nothing. Switch the hooks on once in each copy of the repo:
+
+```sh
+npm run hooks:on
+```
+
+This points git's `core.hooksPath` setting at `.githooks/`. The hooks are plain `sh` scripts, so they work wherever git does. To check that they are on, `git config --get core.hooksPath` should print `.githooks`.
+
+To bring another branch's work into main, use `git merge <branch>` on main. When main is only behind, `git rebase <branch>` on main just moves main forward, and git runs none of these hooks, so no run starts.
+
+| Hook | When git runs it | What it does |
+|---|---|---|
+| `post-commit` | After a commit | Runs the pipeline when the branch is main |
+| `post-merge` | After a merge or pull | Runs the pipeline when the branch is main. A merge doesn't run `post-commit` |
+| `post-rewrite` | After a rebase or an amend | Runs the pipeline after a rebase of main. An amend is skipped, because it already runs `post-commit` |
+
 Stages run fastest first, and a failing stage stops the run.
 
 | Stage | What runs | What stops the run |

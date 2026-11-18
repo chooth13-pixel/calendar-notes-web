@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "audit": "node scripts/audit-check.js",
+    "hooks:on": "git config core.hooksPath .githooks",
     "test": "vitest run --coverage",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
