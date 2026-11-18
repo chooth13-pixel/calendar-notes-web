@@ -189,7 +189,7 @@ check_one_newtag() {
   local file=$1
   # grep -c count lines
   if [ "$(grep -c 'newTag:' "$file")" != "1" ]; then
-    echo "Expected exactly one \"newTag:\" line in prod/kustomization.yaml."
+    echo "Expected exactly one \"newTag:\" line in base/kustomization.yaml."
     return 1
   fi
 }
@@ -222,7 +222,7 @@ commit_test_version() {
 write_test_version() {
   local test_branch=$1 folder=$2 version=$3
   # The file in reminder-manifest that names the web version to run.
-  local file="$folder/prod/kustomization.yaml"
+  local file="$folder/base/kustomization.yaml"
   # "git worktree add" shows a branch in a second folder, so the repo's own folder is never touched.
   # "-b" makes the new branch, and "main" is the branch it starts from.
   git -C "$manifest_repo" worktree add --quiet -b "$test_branch" "$folder" main || return 1

@@ -78,7 +78,7 @@ Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.de
 The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
 
 ### Test version
-The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `reminder-manifest`, from that repo's main branch, with one commit that sets `newTag` in `prod/kustomization.yaml` to the new version.
+The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `reminder-manifest`, from that repo's main branch, with one commit that sets `newTag` in `base/kustomization.yaml` to the new version. Every stack in `reminder-manifest` runs the version pinned there.
 
 - The script looks for `reminder-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
 - The branch is written in a temporary folder (a git worktree), so the `reminder-manifest` folder itself is never touched, whatever branch it is on.
