@@ -9,9 +9,7 @@
 #                             A passing image gets the next version, and is pushed to the registry.
 #                             The version is then sent to reminder-manifest as a test version.
 #
-# Each function's body has five lines of code or fewer, so each one does a single job.
-# A function's first line names its arguments, such as "local version=$1".
-# No function changes a global variable. Values set at the top level are read-only, and everything else is passed as an argument or kept in a function's local variables.
+# Its script conventions are in SCRIPTS.md.
 
 ########################
 ### Pipeline definitions

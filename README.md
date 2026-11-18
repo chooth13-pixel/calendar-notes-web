@@ -47,6 +47,8 @@ A plain local script in this repo, `pipeline.sh`. Run it by hand from the root o
 ./pipeline.sh
 ```
 
+Its script conventions are in [SCRIPTS.md](SCRIPTS.md).
+
 ### Starting on main
 Git hooks in `.githooks/` start the pipeline on their own whenever a change reaches the main branch: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A commit on any other branch starts nothing. Switch the hooks on once in each copy of the repo:
 
