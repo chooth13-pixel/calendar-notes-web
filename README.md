@@ -19,6 +19,7 @@ npm run dev
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report |
+| `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server |
 | `npm run build` | Builds the site into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
 | `npm run format:pipeline` | Fixes the layout of `pipeline.sh` in place |

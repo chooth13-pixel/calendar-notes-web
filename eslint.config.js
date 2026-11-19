@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 
 // Lint, code analysis (sonarjs) and risky-code checks (security) in one run.
 export default defineConfig([
-  globalIgnores(['dist', 'coverage']),
+  globalIgnores(['dist', 'coverage', 'test-results', 'playwright-report']),
   {
     files: ['**/*.{js,ts,tsx}'],
     extends: [
@@ -22,9 +22,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
-  // Scripts run in Node, not the browser.
+  // Scripts and the Playwright tests run in Node, not the browser.
   {
-    files: ['scripts/**/*.js'],
+    files: ['scripts/**/*.js', 'e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: globals.node,
     },

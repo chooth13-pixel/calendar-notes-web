@@ -11,6 +11,7 @@
     "audit": "node scripts/audit-check.js",
     "hooks:on": "git config core.hooksPath .githooks",
     "test": "vitest run --coverage",
+    "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "format:pipeline": "prettier --write --plugin=prettier-plugin-sh pipeline.sh",
@@ -22,8 +23,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
