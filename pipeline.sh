@@ -212,7 +212,7 @@ commit_test_version() {
     echo "The main branch of reminder-manifest already has this version ($version)."
     return 1
   fi
-  git -C "$folder" commit --quiet --all --message "Offer web version $version for testing"
+  git -C "$folder" commit --quiet --all --message "Pin web version $version"
 }
 
 # write_test_version: makes the test branch in a temporary folder and commits the version on it.
