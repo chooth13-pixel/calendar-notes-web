@@ -1,4 +1,4 @@
-# reminder-web
+# calendar-notes-web
 
 The React app, served by nginx. It owns the seed data.
 
@@ -74,26 +74,26 @@ Stages run fastest first, and a failing stage stops the run.
 | 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | For a new commit with no uncommitted changes: `docker build --provenance=false -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `reminder-manifest` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
+| 3. Build | For a new commit with no uncommitted changes: `docker build --provenance=false -t calendar-notes-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `calendar-notes-manifest` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
 
-Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `reminder-manifest` repo. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
+Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `calendar-notes-manifest` repo. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
 
-The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. After the test version is sent, it removes the local `localhost:5001/reminder-web:<version>` name, and the previous build's image when this build made a new one, so only `reminder-web:build` stays on the machine. A run that fails after the build removes `reminder-web:build` too, so that name only ever belongs to a build that was sent on. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
+The build names the image `calendar-notes-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/calendar-notes-web:<version>`, and tags the commit `v<version>`. After the test version is sent, it removes the local `localhost:5001/calendar-notes-web:<version>` name, and the previous build's image when this build made a new one, so only `calendar-notes-web:build` stays on the machine. A run that fails after the build removes `calendar-notes-web:build` too, so that name only ever belongs to a build that was sent on. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
 
 ### Test version
-The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `reminder-manifest`, from that repo's main branch, with one commit that sets `newTag` in `base/kustomization.yaml` to the new version. Every stack in `reminder-manifest` runs the version pinned there.
+The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `calendar-notes-manifest`, from that repo's main branch, with one commit that sets `newTag` in `base/kustomization.yaml` to the new version. Every stack in `calendar-notes-manifest` runs the version pinned there.
 
-The commit's message has a second part, the image line, which `reminder-manifest`'s image cleanup reads. Docker's build cache gives a commit that leaves the built web image unchanged, such as a change to the end-to-end tests only or an exact undo of a web image change, the same image as an earlier version, and two versions then share one image in the registry. The image is built without the build record (provenance) that Docker attaches by default, because the record holds the build time and would give every build its own fingerprint. So before the push, the script asks the registry whether it already holds the image, by its local image ID:
+The commit's message has a second part, the image line, which `calendar-notes-manifest`'s image cleanup reads. Docker's build cache gives a commit that leaves the built web image unchanged, such as a change to the end-to-end tests only or an exact undo of a web image change, the same image as an earlier version, and two versions then share one image in the registry. The image is built without the build record (provenance) that Docker attaches by default, because the record holds the build time and would give every build its own fingerprint. So before the push, the script asks the registry whether it already holds the image, by its local image ID:
 
 - `Image: <digest>`: a new image, with its registry fingerprint. If its tests fail, image cleanup removes it by that fingerprint.
 - `Image already in the registry`: an earlier version has the same image. Image cleanup keeps it, because removing it would remove that version too.
 
 If the registry can't answer, the run fails before the push.
 
-- The script looks for `reminder-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
-- The branch is made in the `reminder-manifest` folder itself, which is switched to it. So the test version is refused while that folder has uncommitted changes.
-- The commit starts `reminder-manifest`'s own pipeline through its git hooks, and this run waits for it and shows its output. That run moves `reminder-manifest`'s main branch when the tests pass, and then deletes the test branch. This script changes neither that main branch nor the promoted desired state.
-- If the test version can't be sent, the run fails, no branch is left behind, and the `reminder-manifest` folder goes back to the branch it was on. The image stays in the registry and its version is not reused, so a new test version needs a new commit.
+- The script looks for `calendar-notes-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
+- The branch is made in the `calendar-notes-manifest` folder itself, which is switched to it. So the test version is refused while that folder has uncommitted changes.
+- The commit starts `calendar-notes-manifest`'s own pipeline through its git hooks, and this run waits for it and shows its output. That run moves `calendar-notes-manifest`'s main branch when the tests pass, and then deletes the test branch. This script changes neither that main branch nor the promoted desired state.
+- If the test version can't be sent, the run fails, no branch is left behind, and the `calendar-notes-manifest` folder goes back to the branch it was on. The image stays in the registry and its version is not reused, so a new test version needs a new commit.
 
 List the test versions that have not passed:
 
@@ -133,5 +133,5 @@ git tag --list 'v*' --sort=-version:refname
 
 Check which versions the registry has:
 ```sh
-curl -s http://localhost:5001/v2/reminder-web/tags/list
+curl -s http://localhost:5001/v2/calendar-notes-web/tags/list
 ```

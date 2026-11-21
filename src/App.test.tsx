@@ -5,6 +5,8 @@ import App from './App';
 describe('App', () => {
   it('shows the placeholder heading', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Reminder' })).toBeDefined();
+    expect(
+      screen.getByRole('heading', { name: 'Calendar Notes' }),
+    ).toBeDefined();
   });
 });

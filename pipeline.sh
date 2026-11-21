@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# The reminder-web pipeline. Stages run fastest first, and a failing stage stops the run.
+# The calendar-notes-web pipeline. Stages run fastest first, and a failing stage stops the run.
 #
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and a security scan of it, on the main branch only.
 #                             A passing image gets the next version, and is pushed to the registry.
-#                             The version is then sent to reminder-manifest as a test version, with a line that says whether the registry already held the image. Only reminder-web:build is kept on this machine.
+#                             The version is then sent to calendar-notes-manifest as a test version, with a line that says whether the registry already held the image. Only calendar-notes-web:build is kept on this machine.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -133,13 +133,13 @@ commit_version() {
 # Use it as: refuse_reused_version "<version>"
 refuse_reused_version() {
   local version=$1
-  if curl -sf "http://$registry/v2/reminder-web/tags/list" | grep -q "\"$version\""; then
+  if curl -sf "http://$registry/v2/calendar-notes-web/tags/list" | grep -q "\"$version\""; then
     echo "The registry already has version $version. A version is never reused."
     return 1
   fi
 }
 
-# push_or_untag: pushes an image, and removes its name again when the push fails, so only reminder-web:build is left to remove.
+# push_or_untag: pushes an image, and removes its name again when the push fails, so only calendar-notes-web:build is left to remove.
 # Use it as: push_or_untag "<image>"
 push_or_untag() {
   local image=$1
@@ -152,28 +152,28 @@ push_or_untag() {
 # Use it as: push_image "<version>"
 push_image() {
   local version=$1
-  local image="$registry/reminder-web:$version"
+  local image="$registry/calendar-notes-web:$version"
   refuse_reused_version "$version" || return 1
-  docker tag reminder-web:build "$image" && push_or_untag "$image"
+  docker tag calendar-notes-web:build "$image" && push_or_untag "$image"
 }
 
-# build_image_id: prints the local image ID of reminder-web:build, or nothing when there is none.
+# build_image_id: prints the local image ID of calendar-notes-web:build, or nothing when there is none.
 build_image_id() {
-  docker image inspect --format '{{.Id}}' reminder-web:build 2> /dev/null
+  docker image inspect --format '{{.Id}}' calendar-notes-web:build 2> /dev/null
 }
 
-# drop_failed_build: runs when the pipeline ends, once the image is built. When the run failed, it removes reminder-web:build, so that name only ever stays for a build that was sent on. "$?" is the run's exit code, which is 0 only for a pass.
+# drop_failed_build: runs when the pipeline ends, once the image is built. When the run failed, it removes calendar-notes-web:build, so that name only ever stays for a build that was sent on. "$?" is the run's exit code, which is 0 only for a pass.
 drop_failed_build() {
   local result=$?
-  [ "$result" -eq 0 ] || docker image rm reminder-web:build > /dev/null 2>&1
+  [ "$result" -eq 0 ] || docker image rm calendar-notes-web:build > /dev/null 2>&1
 }
 
 # registry_digest: prints the registry fingerprint (digest) of a pushed version, such as sha256:..., from local Docker.
-# "RepoDigests" lists names such as localhost:5001/reminder-web@sha256:..., and "sed" keeps the part after "@".
+# "RepoDigests" lists names such as localhost:5001/calendar-notes-web@sha256:..., and "sed" keeps the part after "@".
 # Use it as: registry_digest "<version>"
 registry_digest() {
   local version=$1
-  docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$registry/reminder-web:$version" | sed -n "s|^$registry/reminder-web@||p" | head -n 1
+  docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$registry/calendar-notes-web:$version" | sed -n "s|^$registry/calendar-notes-web@||p" | head -n 1
 }
 
 # digest_line: prints the image line for a new image, which carries its registry fingerprint.
@@ -189,11 +189,11 @@ digest_line() {
 # The image types the registry may hold. Naming them lets the registry answer about an image of any of these types.
 readonly image_types="application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
 
-# registry_answer: asks the registry whether it holds a file of reminder-web by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
+# registry_answer: asks the registry whether it holds a file of calendar-notes-web by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
 # Use it as: registry_answer "<blobs or manifests>" "<fingerprint>"
 registry_answer() {
   local kind=$1 id=$2
-  curl -s -o /dev/null -w '%{http_code}' -I -H "Accept: $image_types" "http://$registry/v2/reminder-web/$kind/$id"
+  curl -s -o /dev/null -w '%{http_code}' -I -H "Accept: $image_types" "http://$registry/v2/calendar-notes-web/$kind/$id"
 }
 
 # image_in_registry: prints "yes" when the registry already holds the built image, and "no" when it does not. Docker's build cache gives a commit that leaves the built web image unchanged, such as a change to the end-to-end tests only, or an exact undo of a web image change, the same image as an earlier version. The local image ID is the fingerprint of the image's settings file (a blob) or, with Docker's containerd image store, of the image itself (a manifest), so both are asked. It fails when the registry cannot answer. It must run before the push.
@@ -205,7 +205,7 @@ image_in_registry() {
   return 1
 }
 
-# describe_image: prints the image line for the test version's commit, which reminder-manifest's image cleanup reads. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
+# describe_image: prints the image line for the test version's commit, which calendar-notes-manifest's image cleanup reads. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
 # Use it as: describe_image "<version>" "<yes or no: in the registry before the push>"
 describe_image() {
   local version=$1 known=$2
@@ -213,49 +213,49 @@ describe_image() {
   digest_line "$version"
 }
 
-# tidy_local_images: keeps only reminder-web:build on this machine. It removes the versioned name the push needed, and the previous build's image when this build made a new one. Docker refuses to remove an image that still has another name, such as one given by hand, so that one stays. Nothing here fails the run.
+# tidy_local_images: keeps only calendar-notes-web:build on this machine. It removes the versioned name the push needed, and the previous build's image when this build made a new one. Docker refuses to remove an image that still has another name, such as one given by hand, so that one stays. Nothing here fails the run.
 # Use it as: tidy_local_images "<version>" "<previous image ID>"
 tidy_local_images() {
   local version=$1 previous=$2
-  docker image rm "$registry/reminder-web:$version" > /dev/null || echo "The local name $registry/reminder-web:$version stays."
+  docker image rm "$registry/calendar-notes-web:$version" > /dev/null || echo "The local name $registry/calendar-notes-web:$version stays."
   [ -z "$previous" ] || [ "$previous" = "$(build_image_id)" ] || docker image rm "$previous" > /dev/null 2>&1
   return 0
 }
 
 ## Manifest test version
 
-# The folder of the reminder-manifest repo, which receives the test version.
+# The folder of the calendar-notes-manifest repo, which receives the test version.
 # It is the folder next to this one, unless MANIFEST_REPO names another.
-readonly manifest_repo="${MANIFEST_REPO:-../reminder-manifest}"
+readonly manifest_repo="${MANIFEST_REPO:-../calendar-notes-manifest}"
 
-# has_manifest_main: fails when there is no reminder-manifest repo with a main branch.
+# has_manifest_main: fails when there is no calendar-notes-manifest repo with a main branch.
 has_manifest_main() {
   # "git rev-parse --verify" succeeds only when the named branch exists.
   # "2>&1" hides git's own error line too, because the line below says it more clearly.
   if ! git -C "$manifest_repo" rev-parse --verify --quiet refs/heads/main > /dev/null 2>&1; then
-    echo "No reminder-manifest repo with a main branch at \"$manifest_repo\"."
+    echo "No calendar-notes-manifest repo with a main branch at \"$manifest_repo\"."
     return 1
   fi
 }
 
-# test_branch_free: fails when reminder-manifest already has the test branch.
+# test_branch_free: fails when calendar-notes-manifest already has the test branch.
 # Use it as: test_branch_free "<test branch>"
 test_branch_free() {
   local test_branch=$1
   if git -C "$manifest_repo" rev-parse --verify --quiet "refs/heads/$test_branch" > /dev/null; then
-    echo "reminder-manifest already has a branch named $test_branch."
+    echo "calendar-notes-manifest already has a branch named $test_branch."
     return 1
   fi
 }
 
-# manifest_clean: fails when the reminder-manifest folder has uncommitted changes, because the test version is written in that folder.
+# manifest_clean: fails when the calendar-notes-manifest folder has uncommitted changes, because the test version is written in that folder.
 manifest_clean() {
   [ -z "$(git -C "$manifest_repo" status --porcelain)" ] && return 0
-  echo "The reminder-manifest folder has uncommitted changes. Commit or remove them first."
+  echo "The calendar-notes-manifest folder has uncommitted changes. Commit or remove them first."
   return 1
 }
 
-# manifest_ready: succeeds when reminder-manifest can take the test branch.
+# manifest_ready: succeeds when calendar-notes-manifest can take the test branch.
 # Use it as: manifest_ready "<test branch>"
 manifest_ready() {
   local test_branch=$1
@@ -284,24 +284,24 @@ set_new_tag() {
   rm "$file.bak"
 }
 
-# commit_test_version: commits the changed version in the reminder-manifest folder, with the image line as the message's body.
-# The commit starts reminder-manifest's own pipeline through its git hooks, and waits for it. Its result does not change this commit's result.
+# commit_test_version: commits the changed version in the calendar-notes-manifest folder, with the image line as the message's body.
+# The commit starts calendar-notes-manifest's own pipeline through its git hooks, and waits for it. Its result does not change this commit's result.
 # Use it as: commit_test_version "<version>" "<image line>"
 commit_test_version() {
   local version=$1 note=$2
   # "git diff --quiet" succeeds when nothing changed, which means main already has this version.
   if git -C "$manifest_repo" diff --quiet; then
-    echo "The main branch of reminder-manifest already has this version ($version)."
+    echo "The main branch of calendar-notes-manifest already has this version ($version)."
     return 1
   fi
   git -C "$manifest_repo" commit --quiet --all --message "Pin web version $version" --message "$note"
 }
 
-# write_test_version: makes the test branch in the reminder-manifest folder and commits the version on it.
+# write_test_version: makes the test branch in the calendar-notes-manifest folder and commits the version on it.
 # Use it as: write_test_version "<test branch>" "<version>" "<image line>"
 write_test_version() {
   local test_branch=$1 version=$2 note=$3
-  # The file in reminder-manifest that names the web version to run.
+  # The file in calendar-notes-manifest that names the web version to run.
   local file="$manifest_repo/base/kustomization.yaml"
   # "git switch -c" makes the new branch and moves the folder onto it, and "main" is the branch it starts from.
   git -C "$manifest_repo" switch --quiet -c "$test_branch" main || return 1
@@ -325,15 +325,15 @@ discard_test_version() {
 place_test_version() {
   local test_branch=$1 version=$2 note=$3
   if write_test_version "$test_branch" "$version" "$note"; then
-    echo "Sent: branch $test_branch in reminder-manifest."
+    echo "Sent: branch $test_branch in calendar-notes-manifest."
   else
     discard_test_version "$test_branch" "$version"
   fi
 }
 
-# send_test_version: sends the version to reminder-manifest as a test version.
-# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch in the reminder-manifest folder.
-# This script does not change that main branch or the promoted desired state. reminder-manifest's own run moves its main when the tests pass.
+# send_test_version: sends the version to calendar-notes-manifest as a test version.
+# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch in the calendar-notes-manifest folder.
+# This script does not change that main branch or the promoted desired state. calendar-notes-manifest's own run moves its main when the tests pass.
 # Use it as: send_test_version "<version>" "<image line>"
 send_test_version() {
   local version=$1 note=$2
@@ -391,24 +391,24 @@ unit_tests() {
 # Once the image is built, a run that fails from then on removes it (see drop_failed_build).
 image_steps() {
   # "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
-  step "Build the image" docker build --provenance=false -t reminder-web:build .
+  step "Build the image" docker build --provenance=false -t calendar-notes-web:build .
   trap drop_failed_build EXIT
   # The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
   # "--scanners vuln" looks only for known security problems, and "--exit-code" is what Trivy returns when it finds any.
   # First pass: show the lower findings. It never stops the run.
-  step "Scan the image, lower findings" trivy image --scanners vuln --severity UNKNOWN,LOW,MEDIUM --exit-code 0 reminder-web:build
+  step "Scan the image, lower findings" trivy image --scanners vuln --severity UNKNOWN,LOW,MEDIUM --exit-code 0 calendar-notes-web:build
   # Second pass: a high or critical finding stops the run.
-  step "Scan the image, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 reminder-web:build
+  step "Scan the image, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 calendar-notes-web:build
 }
 
-# finish_release: sends the test version, then keeps only reminder-web:build on this machine.
+# finish_release: sends the test version, then keeps only calendar-notes-web:build on this machine.
 # Use it as: finish_release "<version>" "<previous image ID>" "<image line>"
 finish_release() {
   local version=$1 previous=$2 note=$3
   # The test version goes after the tag, so one that fails still never lets the version be reused.
   step "Send the test version" send_test_version "$version" "$note"
   step "Keep only the latest local image" tidy_local_images "$version" "$previous"
-  printf '\n%s\n' "Version $version is in the registry, and its test version is in reminder-manifest."
+  printf '\n%s\n' "Version $version is in the registry, and its test version is in calendar-notes-manifest."
 }
 
 # send_described: works out the image line, shows it, then finishes the release.

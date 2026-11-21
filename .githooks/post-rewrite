@@ -4,6 +4,6 @@
 [ "$1" = rebase ] || exit 0
 [ "$(git branch --show-current)" = main ] || exit 0
 # git passes its own GIT_* settings to hooks, such as GIT_INDEX_FILE and the author.
-# Clear them, so the pipeline runs as if started by hand, and its git commands in other repos (such as reminder-manifest) are not pointed at this commit's files.
+# Clear them, so the pipeline runs as if started by hand, and its git commands in other repos (such as calendar-notes-manifest) are not pointed at this commit's files.
 unset $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p')
 exec ./pipeline.sh
