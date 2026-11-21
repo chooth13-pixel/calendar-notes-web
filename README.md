@@ -20,7 +20,7 @@ npm run dev
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server |
-| `npm run build` | Builds the site into `dist/` |
+| `npm run build` | Builds the web repo into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
 | `npm run format:pipeline` | Fixes the layout of `pipeline.sh` in place |
 
@@ -74,14 +74,21 @@ Stages run fastest first, and a failing stage stops the run.
 | 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | For a new commit with no uncommitted changes: `docker build -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `reminder-manifest` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
+| 3. Build | For a new commit with no uncommitted changes: `docker build --provenance=false -t reminder-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `reminder-manifest` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
 
 Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `reminder-manifest` repo. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
 
-The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
+The build names the image `reminder-web:build`. After a passing scan, the script gives it the next version (see Image), pushes it as `localhost:5001/reminder-web:<version>`, and tags the commit `v<version>`. After the test version is sent, it removes the local `localhost:5001/reminder-web:<version>` name, and the previous build's image when this build made a new one, so only `reminder-web:build` stays on the machine. A run that fails after the build removes `reminder-web:build` too, so that name only ever belongs to a build that was sent on. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
 
 ### Test version
 The last step of stage 3 offers the new version to the deploy side. It makes a branch named `test/web-<version>` in `reminder-manifest`, from that repo's main branch, with one commit that sets `newTag` in `base/kustomization.yaml` to the new version. Every stack in `reminder-manifest` runs the version pinned there.
+
+The commit's message has a second part, the image line, which `reminder-manifest`'s image cleanup reads. Docker's build cache gives a commit that leaves the built web image unchanged, such as a change to the end-to-end tests only or an exact undo of a web image change, the same image as an earlier version, and two versions then share one image in the registry. The image is built without the build record (provenance) that Docker attaches by default, because the record holds the build time and would give every build its own fingerprint. So before the push, the script asks the registry whether it already holds the image, by its local image ID:
+
+- `Image: <digest>`: a new image, with its registry fingerprint. If its tests fail, image cleanup removes it by that fingerprint.
+- `Image already in the registry`: an earlier version has the same image. Image cleanup keeps it, because removing it would remove that version too.
+
+If the registry can't answer, the run fails before the push.
 
 - The script looks for `reminder-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
 - The branch is written in a temporary folder (a git worktree), so the `reminder-manifest` folder itself is never touched, whatever branch it is on.
@@ -97,7 +104,7 @@ git -C <manifest-dir> branch --list 'test/*'
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ## Image
-The site is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
+The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
 
 The pipeline gives each image its version (see Pipeline). A version has three numbers: major, minor and patch.
 

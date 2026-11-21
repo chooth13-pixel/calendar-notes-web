@@ -7,7 +7,7 @@
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and a security scan of it, on the main branch only.
 #                             A passing image gets the next version, and is pushed to the registry.
-#                             The version is then sent to reminder-manifest as a test version.
+#                             The version is then sent to reminder-manifest as a test version, with a line that says whether the registry already held the image. Only reminder-web:build is kept on this machine.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -139,13 +139,87 @@ refuse_reused_version() {
   fi
 }
 
+# push_or_untag: pushes an image, and removes its name again when the push fails, so only reminder-web:build is left to remove.
+# Use it as: push_or_untag "<image>"
+push_or_untag() {
+  local image=$1
+  docker push "$image" && return 0
+  docker image rm "$image" > /dev/null 2>&1
+  return 1
+}
+
 # push_image: gives the scanned image its versioned name and pushes it to the registry.
 # Use it as: push_image "<version>"
 push_image() {
   local version=$1
   local image="$registry/reminder-web:$version"
   refuse_reused_version "$version" || return 1
-  docker tag reminder-web:build "$image" && docker push "$image"
+  docker tag reminder-web:build "$image" && push_or_untag "$image"
+}
+
+# build_image_id: prints the local image ID of reminder-web:build, or nothing when there is none.
+build_image_id() {
+  docker image inspect --format '{{.Id}}' reminder-web:build 2> /dev/null
+}
+
+# drop_failed_build: runs when the pipeline ends, once the image is built. When the run failed, it removes reminder-web:build, so that name only ever stays for a build that was sent on. "$?" is the run's exit code, which is 0 only for a pass.
+drop_failed_build() {
+  local result=$?
+  [ "$result" -eq 0 ] || docker image rm reminder-web:build > /dev/null 2>&1
+}
+
+# registry_digest: prints the registry fingerprint (digest) of a pushed version, such as sha256:..., from local Docker.
+# "RepoDigests" lists names such as localhost:5001/reminder-web@sha256:..., and "sed" keeps the part after "@".
+# Use it as: registry_digest "<version>"
+registry_digest() {
+  local version=$1
+  docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$registry/reminder-web:$version" | sed -n "s|^$registry/reminder-web@||p" | head -n 1
+}
+
+# digest_line: prints the image line for a new image, which carries its registry fingerprint.
+# Use it as: digest_line "<version>"
+digest_line() {
+  local version=$1 digest
+  digest=$(registry_digest "$version")
+  [ -n "$digest" ] && echo "Image: $digest" && return 0
+  echo "No registry fingerprint was found for version $version." >&2
+  return 1
+}
+
+# The image types the registry may hold. Naming them lets the registry answer about an image of any of these types.
+readonly image_types="application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+
+# registry_answer: asks the registry whether it holds a file of reminder-web by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
+# Use it as: registry_answer "<blobs or manifests>" "<fingerprint>"
+registry_answer() {
+  local kind=$1 id=$2
+  curl -s -o /dev/null -w '%{http_code}' -I -H "Accept: $image_types" "http://$registry/v2/reminder-web/$kind/$id"
+}
+
+# image_in_registry: prints "yes" when the registry already holds the built image, and "no" when it does not. Docker's build cache gives a commit that leaves the built web image unchanged, such as a change to the end-to-end tests only, or an exact undo of a web image change, the same image as an earlier version. The local image ID is the fingerprint of the image's settings file (a blob) or, with Docker's containerd image store, of the image itself (a manifest), so both are asked. It fails when the registry cannot answer. It must run before the push.
+image_in_registry() {
+  local answers="$(registry_answer blobs "$(build_image_id)") $(registry_answer manifests "$(build_image_id)")"
+  [[ "$answers" == *200* ]] && echo yes && return 0
+  [ "$answers" = "404 404" ] && echo no && return 0
+  echo "The registry could not say whether it holds the image (answers: $answers)." >&2
+  return 1
+}
+
+# describe_image: prints the image line for the test version's commit, which reminder-manifest's image cleanup reads. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
+# Use it as: describe_image "<version>" "<yes or no: in the registry before the push>"
+describe_image() {
+  local version=$1 known=$2
+  [ "$known" = yes ] && echo "Image already in the registry" && return 0
+  digest_line "$version"
+}
+
+# tidy_local_images: keeps only reminder-web:build on this machine. It removes the versioned name the push needed, and the previous build's image when this build made a new one. Docker refuses to remove an image that still has another name, such as one given by hand, so that one stays. Nothing here fails the run.
+# Use it as: tidy_local_images "<version>" "<previous image ID>"
+tidy_local_images() {
+  local version=$1 previous=$2
+  docker image rm "$registry/reminder-web:$version" > /dev/null || echo "The local name $registry/reminder-web:$version stays."
+  [ -z "$previous" ] || [ "$previous" = "$(build_image_id)" ] || docker image rm "$previous" > /dev/null 2>&1
+  return 0
 }
 
 ## Manifest test version
@@ -203,28 +277,28 @@ set_new_tag() {
   rm "$file.bak"
 }
 
-# commit_test_version: commits the changed version in the temporary folder.
-# Use it as: commit_test_version "<temporary folder>" "<version>"
+# commit_test_version: commits the changed version in the temporary folder, with the image line as the message's body.
+# Use it as: commit_test_version "<temporary folder>" "<version>" "<image line>"
 commit_test_version() {
-  local folder=$1 version=$2
+  local folder=$1 version=$2 note=$3
   # "git diff --quiet" succeeds when nothing changed, which means main already has this version.
   if git -C "$folder" diff --quiet; then
     echo "The main branch of reminder-manifest already has this version ($version)."
     return 1
   fi
-  git -C "$folder" commit --quiet --all --message "Pin web version $version"
+  git -C "$folder" commit --quiet --all --message "Pin web version $version" --message "$note"
 }
 
 # write_test_version: makes the test branch in a temporary folder and commits the version on it.
-# Use it as: write_test_version "<test branch>" "<temporary folder>" "<version>"
+# Use it as: write_test_version "<test branch>" "<temporary folder>" "<version>" "<image line>"
 write_test_version() {
-  local test_branch=$1 folder=$2 version=$3
+  local test_branch=$1 folder=$2 version=$3 note=$4
   # The file in reminder-manifest that names the web version to run.
   local file="$folder/base/kustomization.yaml"
   # "git worktree add" shows a branch in a second folder, so the repo's own folder is never touched.
   # "-b" makes the new branch, and "main" is the branch it starts from.
   git -C "$manifest_repo" worktree add --quiet -b "$test_branch" "$folder" main || return 1
-  check_one_newtag "$file" && set_new_tag "$file" "$version" && commit_test_version "$folder" "$version"
+  check_one_newtag "$file" && set_new_tag "$file" "$version" && commit_test_version "$folder" "$version" "$note"
 }
 
 # keep_test_version: keeps the commit in the repo, and removes the temporary folder.
@@ -248,10 +322,10 @@ discard_test_version() {
 }
 
 # place_test_version: writes the test version, then keeps it, or discards it when writing fails.
-# Use it as: place_test_version "<test branch>" "<temporary folder>" "<version>"
+# Use it as: place_test_version "<test branch>" "<temporary folder>" "<version>" "<image line>"
 place_test_version() {
-  local test_branch=$1 folder=$2 version=$3
-  if write_test_version "$test_branch" "$folder" "$version"; then
+  local test_branch=$1 folder=$2 version=$3 note=$4
+  if write_test_version "$test_branch" "$folder" "$version" "$note"; then
     keep_test_version "$test_branch" "$folder"
   else
     discard_test_version "$test_branch" "$folder" "$version"
@@ -261,14 +335,14 @@ place_test_version() {
 # send_test_version: sends the version to reminder-manifest as a test version.
 # The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch.
 # The main branch and the promoted desired state are not changed.
-# Use it as: send_test_version "<version>"
+# Use it as: send_test_version "<version>" "<image line>"
 send_test_version() {
-  local version=$1
+  local version=$1 note=$2
   local test_branch="test/web-$version" workbench
   manifest_ready "$test_branch" || return 1
   # "mktemp -d" makes a new, empty temporary folder and prints its path.
   workbench=$(mktemp -d) || return 1
-  place_test_version "$test_branch" "$workbench" "$version"
+  place_test_version "$test_branch" "$workbench" "$version" "$note"
 }
 
 ## Stage 3 decision
@@ -317,8 +391,11 @@ unit_tests() {
 }
 
 # image_steps: builds the image and scans it.
+# Once the image is built, a run that fails from then on removes it (see drop_failed_build).
 image_steps() {
-  step "Build the image" docker build -t reminder-web:build .
+  # "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
+  step "Build the image" docker build --provenance=false -t reminder-web:build .
+  trap drop_failed_build EXIT
   # The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
   # "--scanners vuln" looks only for known security problems, and "--exit-code" is what Trivy returns when it finds any.
   # First pass: show the lower findings. It never stops the run.
@@ -327,26 +404,64 @@ image_steps() {
   step "Scan the image, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 reminder-web:build
 }
 
-# release_steps: pushes the scanned image, tags the commit and sends the test version.
-# Use it as: release_steps "<version>"
-release_steps() {
-  local version=$1
-  step "Push the image" push_image "$version"
-  # The tag goes on last, so it only marks a version that reached the registry.
-  step "Tag the commit" git tag "v$version"
+# finish_release: sends the test version, then keeps only reminder-web:build on this machine.
+# Use it as: finish_release "<version>" "<previous image ID>" "<image line>"
+finish_release() {
+  local version=$1 previous=$2 note=$3
   # The test version goes after the tag, so one that fails still never lets the version be reused.
-  step "Send the test version" send_test_version "$version"
+  step "Send the test version" send_test_version "$version" "$note"
+  step "Keep only the latest local image" tidy_local_images "$version" "$previous"
   printf '\n%s\n' "Version $version is in the registry, and its test version is in reminder-manifest."
 }
 
-# build_stage: builds and scans the image, works out its version, then releases it.
-build_stage() {
-  local version
-  image_steps
+# send_described: works out the image line, shows it, then finishes the release.
+# The line is captured, not stored globally, so a failure is checked here (see versioned_release).
+# Use it as: send_described "<version>" "<previous image ID>" "<yes or no: in the registry before the push>"
+send_described() {
+  local version=$1 previous=$2 known=$3 note
+  step_header "Describe the image"
+  note=$(describe_image "$version" "$known") || fail_run "Describe the image"
+  echo "$note"
+  finish_release "$version" "$previous" "$note"
+}
+
+# release_steps: pushes the scanned image, tags the commit, then describes the image and sends the test version.
+# Use it as: release_steps "<version>" "<previous image ID>" "<yes or no: in the registry before the push>"
+release_steps() {
+  local version=$1 previous=$2 known=$3
+  # push is still needed even if identical previous image exists in the registry because pull will need it's version tag
+  step "Push the image" push_image "$version"
+  step "Tag the commit" git tag "v$version"
+  send_described "$version" "$previous" "$known"
+}
+
+# checked_release: asks the registry whether it already holds the image, then releases it.
+# The answer is captured before the push, because after the push the registry always holds it.
+# Use it as: checked_release "<version>" "<previous image ID>"
+checked_release() {
+  local version=$1 previous=$2 known
+  step_header "Check whether the registry has the image"
+  known=$(image_in_registry) || fail_run "Check whether the registry has the image"
+  echo "Already in the registry: $known"
+  release_steps "$version" "$previous" "$known"
+}
+
+# versioned_release: works out the version, then releases the image.
+# Use it as: versioned_release "<previous image ID>"
+versioned_release() {
+  local previous=$1 version
   step_header "Work out the version"
   # The version is captured, not stored globally. "$(...)" runs in a separate copy of the shell, where "exit" would end only that copy, so a failure is checked here instead.
   version=$(next_version) || fail_run "Work out the version"
-  release_steps "$version"
+  checked_release "$version" "$previous"
+}
+
+# build_stage: notes the build before, so it can be removed once a new image is sent, builds and scans the new one, then releases it.
+build_stage() {
+  local previous
+  previous=$(build_image_id)
+  image_steps
+  versioned_release "$previous"
 }
 
 ######################
