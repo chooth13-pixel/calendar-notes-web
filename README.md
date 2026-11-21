@@ -114,16 +114,16 @@ The pipeline gives each image its version (see Pipeline). A version has three nu
 - A version is never reused. The run fails when the registry already has the version it worked out.
 
 ### Base image
-The image that ships is built on nginx. The `Dockerfile` pins it with an exact version name and a digest, such as `nginx:<version>-alpine@sha256:<digest>`. A digest is the fingerprint of one exact image. Docker follows the digest, and the version name is there for people to read. The same commit then starts from the same base each time.
+The image that ships is built on nginx's 1.30 alpine line, `nginx:1.30-alpine`, with no digest. The build uses the copy of that name already on this machine, so a newer nginx image in the line is used only once it is pulled. The same commit can then build on a different base over time.
 
-The build still runs `apk upgrade`, so the system packages inside the image can be newer than the base. The build stage's node image is not pinned, because it is not part of the image that ships.
+The build also runs `apk upgrade`, so the system packages inside the image can be newer than the base. Docker reuses that step's earlier result while the base is unchanged, so newer package fixes arrive only with a new base image. The build stage's node image is not pinned either, because it is not part of the image that ships.
 
-To update the base, look up the digest of the new version:
+To pick up nginx's newest image in the line, pull it before the next run:
 ```sh
-docker buildx imagetools inspect nginx:<version>-alpine
+docker pull nginx:1.30-alpine
 ```
 
-Put the new version name and the `Digest` value in the `FROM` line of the final stage, and commit that change on its own. The next passing run on the main branch gives it a new image version.
+A move to another nginx line, such as 1.32, changes the `FROM` line of the final stage, and is committed on its own.
 
 ### Versions
 List the versions given out so far, newest first:
