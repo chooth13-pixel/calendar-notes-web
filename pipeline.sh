@@ -248,11 +248,18 @@ test_branch_free() {
   fi
 }
 
+# manifest_clean: fails when the reminder-manifest folder has uncommitted changes, because the test version is written in that folder.
+manifest_clean() {
+  [ -z "$(git -C "$manifest_repo" status --porcelain)" ] && return 0
+  echo "The reminder-manifest folder has uncommitted changes. Commit or remove them first."
+  return 1
+}
+
 # manifest_ready: succeeds when reminder-manifest can take the test branch.
 # Use it as: manifest_ready "<test branch>"
 manifest_ready() {
   local test_branch=$1
-  has_manifest_main && test_branch_free "$test_branch"
+  has_manifest_main && manifest_clean && test_branch_free "$test_branch"
 }
 
 # check_one_newtag: fails unless the file names exactly one version, so the right line is the one that changes.
@@ -277,72 +284,62 @@ set_new_tag() {
   rm "$file.bak"
 }
 
-# commit_test_version: commits the changed version in the temporary folder, with the image line as the message's body.
-# Use it as: commit_test_version "<temporary folder>" "<version>" "<image line>"
+# commit_test_version: commits the changed version in the reminder-manifest folder, with the image line as the message's body.
+# The commit starts reminder-manifest's own pipeline through its git hooks, and waits for it. Its result does not change this commit's result.
+# Use it as: commit_test_version "<version>" "<image line>"
 commit_test_version() {
-  local folder=$1 version=$2 note=$3
+  local version=$1 note=$2
   # "git diff --quiet" succeeds when nothing changed, which means main already has this version.
-  if git -C "$folder" diff --quiet; then
+  if git -C "$manifest_repo" diff --quiet; then
     echo "The main branch of reminder-manifest already has this version ($version)."
     return 1
   fi
-  git -C "$folder" commit --quiet --all --message "Pin web version $version" --message "$note"
+  git -C "$manifest_repo" commit --quiet --all --message "Pin web version $version" --message "$note"
 }
 
-# write_test_version: makes the test branch in a temporary folder and commits the version on it.
-# Use it as: write_test_version "<test branch>" "<temporary folder>" "<version>" "<image line>"
+# write_test_version: makes the test branch in the reminder-manifest folder and commits the version on it.
+# Use it as: write_test_version "<test branch>" "<version>" "<image line>"
 write_test_version() {
-  local test_branch=$1 folder=$2 version=$3 note=$4
+  local test_branch=$1 version=$2 note=$3
   # The file in reminder-manifest that names the web version to run.
-  local file="$folder/base/kustomization.yaml"
-  # "git worktree add" shows a branch in a second folder, so the repo's own folder is never touched.
-  # "-b" makes the new branch, and "main" is the branch it starts from.
-  git -C "$manifest_repo" worktree add --quiet -b "$test_branch" "$folder" main || return 1
-  check_one_newtag "$file" && set_new_tag "$file" "$version" && commit_test_version "$folder" "$version" "$note"
+  local file="$manifest_repo/base/kustomization.yaml"
+  # "git switch -c" makes the new branch and moves the folder onto it, and "main" is the branch it starts from.
+  git -C "$manifest_repo" switch --quiet -c "$test_branch" main || return 1
+  check_one_newtag "$file" && set_new_tag "$file" "$version" && commit_test_version "$version" "$note"
 }
 
-# keep_test_version: keeps the commit in the repo, and removes the temporary folder.
-# Use it as: keep_test_version "<test branch>" "<temporary folder>"
-keep_test_version() {
-  local test_branch=$1 folder=$2
-  git -C "$manifest_repo" worktree remove "$folder"
-  echo "Sent: branch $test_branch in reminder-manifest."
-}
-
-# discard_test_version: a test version that could not be written leaves nothing behind: no folder and no branch.
+# discard_test_version: a test version that could not be written leaves nothing behind: the folder goes back to where it was, and the branch is deleted.
+# "git checkout --force -" goes back to the branch or commit the folder was on before, and throws away the half-written change. It runs only when the folder reached the test branch.
 # It always fails, because the test version was not sent.
-# Use it as: discard_test_version "<test branch>" "<temporary folder>" "<version>"
+# Use it as: discard_test_version "<test branch>" "<version>"
 discard_test_version() {
-  local test_branch=$1 folder=$2 version=$3
-  git -C "$manifest_repo" worktree remove --force "$folder" 2> /dev/null
-  rm -rf "$folder"
+  local test_branch=$1 version=$2
+  [ "$(git -C "$manifest_repo" branch --show-current)" != "$test_branch" ] || git -C "$manifest_repo" checkout --quiet --force -
   git -C "$manifest_repo" branch --quiet -D "$test_branch" 2> /dev/null
   echo "The test version was not sent. Image $version is in the registry, and a new test version needs a new commit."
   return 1
 }
 
-# place_test_version: writes the test version, then keeps it, or discards it when writing fails.
-# Use it as: place_test_version "<test branch>" "<temporary folder>" "<version>" "<image line>"
+# place_test_version: writes the test version, or discards it when writing fails.
+# Use it as: place_test_version "<test branch>" "<version>" "<image line>"
 place_test_version() {
-  local test_branch=$1 folder=$2 version=$3 note=$4
-  if write_test_version "$test_branch" "$folder" "$version" "$note"; then
-    keep_test_version "$test_branch" "$folder"
+  local test_branch=$1 version=$2 note=$3
+  if write_test_version "$test_branch" "$version" "$note"; then
+    echo "Sent: branch $test_branch in reminder-manifest."
   else
-    discard_test_version "$test_branch" "$folder" "$version"
+    discard_test_version "$test_branch" "$version"
   fi
 }
 
 # send_test_version: sends the version to reminder-manifest as a test version.
-# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch.
-# The main branch and the promoted desired state are not changed.
+# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch in the reminder-manifest folder.
+# This script does not change that main branch or the promoted desired state. reminder-manifest's own run moves its main when the tests pass.
 # Use it as: send_test_version "<version>" "<image line>"
 send_test_version() {
   local version=$1 note=$2
-  local test_branch="test/web-$version" workbench
+  local test_branch="test/web-$version"
   manifest_ready "$test_branch" || return 1
-  # "mktemp -d" makes a new, empty temporary folder and prints its path.
-  workbench=$(mktemp -d) || return 1
-  place_test_version "$test_branch" "$workbench" "$version" "$note"
+  place_test_version "$test_branch" "$version" "$note"
 }
 
 ## Stage 3 decision

@@ -91,11 +91,11 @@ The commit's message has a second part, the image line, which `reminder-manifest
 If the registry can't answer, the run fails before the push.
 
 - The script looks for `reminder-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
-- The branch is written in a temporary folder (a git worktree), so the `reminder-manifest` folder itself is never touched, whatever branch it is on.
-- The main branch of `reminder-manifest` and the promoted desired state are not changed. A test version is only an offer.
-- If the test version can't be sent, the run fails and no branch is left behind. The image stays in the registry and its version is not reused, so a new test version needs a new commit.
+- The branch is made in the `reminder-manifest` folder itself, which is switched to it. So the test version is refused while that folder has uncommitted changes.
+- The commit starts `reminder-manifest`'s own pipeline through its git hooks, and this run waits for it and shows its output. That run moves `reminder-manifest`'s main branch when the tests pass, and then deletes the test branch. This script changes neither that main branch nor the promoted desired state.
+- If the test version can't be sent, the run fails, no branch is left behind, and the `reminder-manifest` folder goes back to the branch it was on. The image stays in the registry and its version is not reused, so a new test version needs a new commit.
 
-List the test versions that are waiting:
+List the test versions that have not passed:
 
 ```sh
 git -C <manifest-dir> branch --list 'test/*'
