@@ -90,7 +90,7 @@ The commit's message has a second part, the image line, which `calendar-notes-ma
 
 If the registry can't answer, the run fails before the push.
 
-- The script looks for `calendar-notes-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder.
+- The script looks for `calendar-notes-manifest` in the folder next to this repo. Set `MANIFEST_REPO` to use another folder. A run started by a hook takes it from this copy's own git config when it is not already set, so set it once with `git config pipeline.manifestRepo <manifest-dir>`. It stays in `.git/config`, which is never committed.
 - The branch is made in the `calendar-notes-manifest` folder itself, which is switched to it. So the test version is refused while that folder has uncommitted changes.
 - The commit starts `calendar-notes-manifest`'s own pipeline through its git hooks, and this run waits for it and shows its output. That run moves `calendar-notes-manifest`'s main branch when the tests pass, and then deletes the test branch. This script changes neither that main branch nor the promoted desired state.
 - If the test version can't be sent, the run fails, no branch is left behind, and the `calendar-notes-manifest` folder goes back to the branch it was on. The image stays in the registry and its version is not reused, so a new test version needs a new commit.

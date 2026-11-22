@@ -1,0 +1,11 @@
+#!/bin/sh
+# Starts the pipeline on main, and waits for it. The hooks in this folder call it.
+# A change on any other branch, or mid-rebase (no branch), starts nothing.
+[ "$(git branch --show-current)" = main ] || exit 0
+# git passes its own GIT_* settings to hooks, such as GIT_INDEX_FILE and the author.
+# Clear them, so the pipeline runs as if started by hand, and its git commands in other repos (such as calendar-notes-manifest) are not pointed at this commit's files.
+unset $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p')
+# A setting that is not already set comes from this copy's own git config (see README.md, Test version). "--type=path" turns a leading ~ into the home folder.
+[ -n "${MANIFEST_REPO:-}" ] || MANIFEST_REPO=$(git config --type=path --get pipeline.manifestRepo)
+export MANIFEST_REPO
+exec ./pipeline.sh

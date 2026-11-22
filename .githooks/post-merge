@@ -1,8 +1,4 @@
 #!/bin/sh
 # Starts the pipeline after a merge into main, fast-forward or not, and waits for it.
 # A merge does not fire post-commit, so it needs its own hook.
-[ "$(git branch --show-current)" = main ] || exit 0
-# git passes its own GIT_* settings to hooks, such as GIT_INDEX_FILE and the author.
-# Clear them, so the pipeline runs as if started by hand, and its git commands in other repos (such as calendar-notes-manifest) are not pointed at this commit's files.
-unset $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p')
-exec ./pipeline.sh
+exec "$(dirname "$0")/start-pipeline"
