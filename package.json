@@ -8,7 +8,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "audit": "node scripts/audit-check.js",
+    "audit": "node npm-scripts/audit-check.js",
     "hooks:on": "git config core.hooksPath .githooks",
     "test": "vitest run --coverage",
     "test:e2e": "playwright test",

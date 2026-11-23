@@ -7,7 +7,7 @@
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and a security scan of it, on the main branch only.
 #                             A passing image gets the next version, and is pushed to the registry.
-#                             The version is then sent to calendar-notes-manifest as a test version, with a line that says whether the registry already held the image. Only calendar-notes-web:build is kept on this machine.
+#                             The version is then sent to calendar-notes-gitops as a test version, with a line that says whether the registry already held the image. Only calendar-notes-web:build is kept on this machine.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -205,7 +205,7 @@ image_in_registry() {
   return 1
 }
 
-# describe_image: prints the image line for the test version's commit, which calendar-notes-manifest's image cleanup reads. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
+# describe_image: prints the image line for the test version's commit, which calendar-notes-gitops's image cleanup reads. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
 # Use it as: describe_image "<version>" "<yes or no: in the registry before the push>"
 describe_image() {
   local version=$1 known=$2
@@ -224,42 +224,42 @@ tidy_local_images() {
 
 ## Manifest test version
 
-# The folder of the calendar-notes-manifest repo, which receives the test version.
-# It is the folder next to this one, unless MANIFEST_REPO names another.
-readonly manifest_repo="${MANIFEST_REPO:-../calendar-notes-manifest}"
+# The folder of the calendar-notes-gitops repo, which receives the test version.
+# It is the folder next to this one, unless GITOPS_REPO names another.
+readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 
-# has_manifest_main: fails when there is no calendar-notes-manifest repo with a main branch.
-has_manifest_main() {
+# has_gitops_main: fails when there is no calendar-notes-gitops repo with a main branch.
+has_gitops_main() {
   # "git rev-parse --verify" succeeds only when the named branch exists.
   # "2>&1" hides git's own error line too, because the line below says it more clearly.
-  if ! git -C "$manifest_repo" rev-parse --verify --quiet refs/heads/main > /dev/null 2>&1; then
-    echo "No calendar-notes-manifest repo with a main branch at \"$manifest_repo\"."
+  if ! git -C "$gitops_repo" rev-parse --verify --quiet refs/heads/main > /dev/null 2>&1; then
+    echo "No calendar-notes-gitops repo with a main branch at \"$gitops_repo\"."
     return 1
   fi
 }
 
-# test_branch_free: fails when calendar-notes-manifest already has the test branch.
+# test_branch_free: fails when calendar-notes-gitops already has the test branch.
 # Use it as: test_branch_free "<test branch>"
 test_branch_free() {
   local test_branch=$1
-  if git -C "$manifest_repo" rev-parse --verify --quiet "refs/heads/$test_branch" > /dev/null; then
-    echo "calendar-notes-manifest already has a branch named $test_branch."
+  if git -C "$gitops_repo" rev-parse --verify --quiet "refs/heads/$test_branch" > /dev/null; then
+    echo "calendar-notes-gitops already has a branch named $test_branch."
     return 1
   fi
 }
 
-# manifest_clean: fails when the calendar-notes-manifest folder has uncommitted changes, because the test version is written in that folder.
-manifest_clean() {
-  [ -z "$(git -C "$manifest_repo" status --porcelain)" ] && return 0
-  echo "The calendar-notes-manifest folder has uncommitted changes. Commit or remove them first."
+# gitops_clean: fails when the calendar-notes-gitops folder has uncommitted changes, because the test version is written in that folder.
+gitops_clean() {
+  [ -z "$(git -C "$gitops_repo" status --porcelain)" ] && return 0
+  echo "The calendar-notes-gitops folder has uncommitted changes. Commit or remove them first."
   return 1
 }
 
-# manifest_ready: succeeds when calendar-notes-manifest can take the test branch.
-# Use it as: manifest_ready "<test branch>"
-manifest_ready() {
+# gitops_ready: succeeds when calendar-notes-gitops can take the test branch.
+# Use it as: gitops_ready "<test branch>"
+gitops_ready() {
   local test_branch=$1
-  has_manifest_main && manifest_clean && test_branch_free "$test_branch"
+  has_gitops_main && gitops_clean && test_branch_free "$test_branch"
 }
 
 # check_one_newtag: fails unless the file names exactly one version, so the right line is the one that changes.
@@ -284,27 +284,27 @@ set_new_tag() {
   rm "$file.bak"
 }
 
-# commit_test_version: commits the changed version in the calendar-notes-manifest folder, with the image line as the message's body.
-# The commit starts calendar-notes-manifest's own pipeline through its git hooks, and waits for it. Its result does not change this commit's result.
+# commit_test_version: commits the changed version in the calendar-notes-gitops folder, with the image line as the message's body.
+# The commit starts calendar-notes-gitops's own pipeline through its git hooks, and waits for it. Its result does not change this commit's result.
 # Use it as: commit_test_version "<version>" "<image line>"
 commit_test_version() {
   local version=$1 note=$2
   # "git diff --quiet" succeeds when nothing changed, which means main already has this version.
-  if git -C "$manifest_repo" diff --quiet; then
-    echo "The main branch of calendar-notes-manifest already has this version ($version)."
+  if git -C "$gitops_repo" diff --quiet; then
+    echo "The main branch of calendar-notes-gitops already has this version ($version)."
     return 1
   fi
-  git -C "$manifest_repo" commit --quiet --all --message "Pin web version $version" --message "$note"
+  git -C "$gitops_repo" commit --quiet --all --message "Pin web version $version" --message "$note"
 }
 
-# write_test_version: makes the test branch in the calendar-notes-manifest folder and commits the version on it.
+# write_test_version: makes the test branch in the calendar-notes-gitops folder and commits the version on it.
 # Use it as: write_test_version "<test branch>" "<version>" "<image line>"
 write_test_version() {
   local test_branch=$1 version=$2 note=$3
-  # The file in calendar-notes-manifest that names the web version to run.
-  local file="$manifest_repo/base/kustomization.yaml"
+  # The file in calendar-notes-gitops that names the web version to run.
+  local file="$gitops_repo/base/kustomization.yaml"
   # "git switch -c" makes the new branch and moves the folder onto it, and "main" is the branch it starts from.
-  git -C "$manifest_repo" switch --quiet -c "$test_branch" main || return 1
+  git -C "$gitops_repo" switch --quiet -c "$test_branch" main || return 1
   check_one_newtag "$file" && set_new_tag "$file" "$version" && commit_test_version "$version" "$note"
 }
 
@@ -314,8 +314,8 @@ write_test_version() {
 # Use it as: discard_test_version "<test branch>" "<version>"
 discard_test_version() {
   local test_branch=$1 version=$2
-  [ "$(git -C "$manifest_repo" branch --show-current)" != "$test_branch" ] || git -C "$manifest_repo" checkout --quiet --force -
-  git -C "$manifest_repo" branch --quiet -D "$test_branch" 2> /dev/null
+  [ "$(git -C "$gitops_repo" branch --show-current)" != "$test_branch" ] || git -C "$gitops_repo" checkout --quiet --force -
+  git -C "$gitops_repo" branch --quiet -D "$test_branch" 2> /dev/null
   echo "The test version was not sent. Image $version is in the registry, and a new test version needs a new commit."
   return 1
 }
@@ -325,20 +325,20 @@ discard_test_version() {
 place_test_version() {
   local test_branch=$1 version=$2 note=$3
   if write_test_version "$test_branch" "$version" "$note"; then
-    echo "Sent: branch $test_branch in calendar-notes-manifest."
+    echo "Sent: branch $test_branch in calendar-notes-gitops."
   else
     discard_test_version "$test_branch" "$version"
   fi
 }
 
-# send_test_version: sends the version to calendar-notes-manifest as a test version.
-# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch in the calendar-notes-manifest folder.
-# This script does not change that main branch or the promoted desired state. calendar-notes-manifest's own run moves its main when the tests pass.
+# send_test_version: sends the version to calendar-notes-gitops as a test version.
+# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch in the calendar-notes-gitops folder.
+# This script does not change that main branch or the promoted desired state. calendar-notes-gitops's own run moves its main when the tests pass.
 # Use it as: send_test_version "<version>" "<image line>"
 send_test_version() {
   local version=$1 note=$2
   local test_branch="test/web-$version"
-  manifest_ready "$test_branch" || return 1
+  gitops_ready "$test_branch" || return 1
   place_test_version "$test_branch" "$version" "$note"
 }
 
@@ -408,7 +408,7 @@ finish_release() {
   # The test version goes after the tag, so one that fails still never lets the version be reused.
   step "Send the test version" send_test_version "$version" "$note"
   step "Keep only the latest local image" tidy_local_images "$version" "$previous"
-  printf '\n%s\n' "Version $version is in the registry, and its test version is in calendar-notes-manifest."
+  printf '\n%s\n' "Version $version is in the registry, and its test version is in calendar-notes-gitops."
 }
 
 # send_described: works out the image line, shows it, then finishes the release.

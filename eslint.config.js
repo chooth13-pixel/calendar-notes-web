@@ -24,7 +24,7 @@ export default defineConfig([
   },
   // Scripts and the Playwright tests run in Node, not the browser.
   {
-    files: ['scripts/**/*.js', 'e2e/**/*.ts', 'playwright.config.ts'],
+    files: ['npm-scripts/**/*.js', 'e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: globals.node,
     },
