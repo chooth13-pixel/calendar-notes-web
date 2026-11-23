@@ -10,110 +10,108 @@ function vulnerability(id, severity) {
 }
 
 describe('vulnerabilityId', () => {
-  it('takes the ID from the end of the link', () => {
-    expect(
-      vulnerabilityId('https://github.com/advisories/GHSA-aaaa-bbbb-cccc'),
-    ).toBe('GHSA-aaaa-bbbb-cccc');
+  it('given an advisory link, when its ID is read, then it is the end of the link', () => {
+    // Arrange
+    const link = 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc';
+
+    // Act
+    const id = vulnerabilityId(link);
+
+    // Assert
+    expect(id).toBe('GHSA-aaaa-bbbb-cccc');
   });
 });
 
 describe('listVulnerabilities', () => {
-  it('lists each vulnerability once and skips packages that only pull one in', () => {
+  it('given a report where other packages pull a vulnerable one in, when it is read, then each vulnerability is listed once', () => {
+    // Arrange
+    const advisory = {
+      url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
+      severity: 'high',
+      name: 'some-lib',
+      title: 'A problem',
+    };
     const report = {
       vulnerabilities: {
-        'some-lib': {
-          via: [
-            {
-              url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
-              severity: 'high',
-              name: 'some-lib',
-              title: 'A problem',
-            },
-          ],
-        },
-        'other-lib': {
-          via: [
-            'some-lib',
-            {
-              url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
-              severity: 'high',
-              name: 'some-lib',
-              title: 'A problem',
-            },
-          ],
-        },
+        'some-lib': { via: [advisory] },
+        'other-lib': { via: ['some-lib', advisory] },
         'top-lib': { via: ['other-lib'] },
       },
     };
-    expect(listVulnerabilities(report)).toEqual([
-      vulnerability('GHSA-aaaa-bbbb-cccc', 'high'),
-    ]);
+
+    // Act
+    const found = listVulnerabilities(report);
+
+    // Assert
+    expect(found).toEqual([vulnerability('GHSA-aaaa-bbbb-cccc', 'high')]);
   });
 
-  it('finds nothing in a clean report', () => {
-    expect(listVulnerabilities({ vulnerabilities: {} })).toEqual([]);
+  it('given a clean report, when it is read, then it lists nothing', () => {
+    // Arrange
+    const report = { vulnerabilities: {} };
+
+    // Act
+    const found = listVulnerabilities(report);
+
+    // Assert
+    expect(found).toEqual([]);
   });
 });
 
 describe('judge', () => {
-  it('allows a high vulnerability on the list before its end date', () => {
-    expect(
-      judge(
-        vulnerability('GHSA-aaaa-bbbb-cccc', 'high'),
-        allowList,
-        '2026-11-18',
-      ).outcome,
-    ).toBe('allowed');
-  });
+  it.each([
+    {
+      when: 'before',
+      today: '2026-11-18',
+      expected: 'allowed',
+      then: 'is allowed',
+    },
+    {
+      when: 'on',
+      today: '2026-12-18',
+      expected: 'allowed',
+      then: 'is still allowed',
+    },
+    { when: 'after', today: '2026-12-19', expected: 'blocks', then: 'blocks' },
+  ])(
+    'given a high vulnerability on the allow list, when it is judged $when its end date, then it $then',
+    ({ today, expected }) => {
+      // Arrange
+      const found = vulnerability('GHSA-aaaa-bbbb-cccc', 'high');
 
-  it('still allows it on its end date', () => {
-    expect(
-      judge(
-        vulnerability('GHSA-aaaa-bbbb-cccc', 'high'),
-        allowList,
-        '2026-12-18',
-      ).outcome,
-    ).toBe('allowed');
-  });
+      // Act
+      const { outcome } = judge(found, allowList, today);
 
-  it('blocks it after its end date', () => {
-    expect(
-      judge(
-        vulnerability('GHSA-aaaa-bbbb-cccc', 'high'),
-        allowList,
-        '2026-12-19',
-      ).outcome,
-    ).toBe('blocks');
-  });
+      // Assert
+      expect(outcome).toBe(expected);
+    },
+  );
 
-  it('blocks a high vulnerability that is not on the list', () => {
-    expect(
-      judge(
-        vulnerability('GHSA-dddd-eeee-ffff', 'high'),
-        allowList,
-        '2026-11-18',
-      ).outcome,
-    ).toBe('blocks');
-  });
+  it.each(['high', 'critical'])(
+    'given a %s vulnerability not on the allow list, when it is judged, then it blocks',
+    (severity) => {
+      // Arrange
+      const found = vulnerability('GHSA-dddd-eeee-ffff', severity);
 
-  it('blocks a critical vulnerability that is not on the list', () => {
-    expect(
-      judge(
-        vulnerability('GHSA-dddd-eeee-ffff', 'critical'),
-        allowList,
-        '2026-11-18',
-      ).outcome,
-    ).toBe('blocks');
-  });
+      // Act
+      const { outcome } = judge(found, allowList, '2026-11-18');
 
-  it('only shows a moderate or low vulnerability', () => {
-    expect(
-      judge(vulnerability('GHSA-dddd-eeee-ffff', 'moderate'), [], '2026-11-18')
-        .outcome,
-    ).toBe('shown');
-    expect(
-      judge(vulnerability('GHSA-dddd-eeee-ffff', 'low'), [], '2026-11-18')
-        .outcome,
-    ).toBe('shown');
-  });
+      // Assert
+      expect(outcome).toBe('blocks');
+    },
+  );
+
+  it.each(['moderate', 'low'])(
+    'given a %s vulnerability, when it is judged, then it is only shown',
+    (severity) => {
+      // Arrange
+      const found = vulnerability('GHSA-dddd-eeee-ffff', severity);
+
+      // Act
+      const { outcome } = judge(found, [], '2026-11-18');
+
+      // Assert
+      expect(outcome).toBe('shown');
+    },
+  );
 });

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# A stand-in for Trivy in the script tests. It records the call and finds nothing.
+echo "trivy $*" >> "$FAKE_LOG"

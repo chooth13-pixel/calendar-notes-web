@@ -10,6 +10,8 @@ npm install
 npm run dev
 ```
 
+The script tests use bats, kept as git submodules in `test/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
+
 ## Checks
 | Command | What it does |
 |---|---|
@@ -18,7 +20,8 @@ npm run dev
 | `npm run typecheck` | Type check with TypeScript |
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
-| `npm test` | Unit tests with Vitest, with a coverage report |
+| `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `npm-scripts/` |
+| `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows a summary and only the failed tests, with why they failed. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server |
 | `npm run build` | Builds the web repo into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
@@ -48,7 +51,7 @@ A plain local script in this repo, `pipeline.sh`. Run it by hand from the root o
 ./pipeline.sh
 ```
 
-Its script conventions are in [SCRIPTS.md](SCRIPTS.md).
+Its script conventions are in [SCRIPTS.md](SCRIPTS.md). Its test conventions are in [TESTS.md](TESTS.md).
 
 ### Starting on main
 Git hooks in `.githooks/` start the pipeline on their own whenever a change reaches the main branch: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A commit on any other branch starts nothing. Switch the hooks on once in each copy of the repo:
@@ -72,7 +75,7 @@ Stages run fastest first, and a failing stage stops the run.
 | Stage | What runs | What stops the run |
 |---|---|---|
 | 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
-| 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit` | A badly formatted file, a type error, a lint or code analysis error, or a high or critical security finding. Lint warnings and lower security findings are only shown |
+| 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit`, `npm run test:scripts` | A badly formatted file, a type error, a lint or code analysis error, a high or critical security finding, or a failing script test. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
 | 3. Build | For a new commit with no uncommitted changes: `docker build --provenance=false -t calendar-notes-web:build .`, then a Trivy scan of the image. A passing image gets the next version, is pushed to the registry, and its commit is tagged. The version is then sent to `calendar-notes-gitops` as a test version | A failing image build, a high or critical security finding in the image, a failing push, a version that the registry already has, or a test version that can't be sent. Lower findings are only shown |
 
@@ -102,6 +105,21 @@ git -C <gitops-dir> branch --list 'test/*'
 ```
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
+
+### Script tests
+`npm run test:scripts` tests `pipeline.sh` itself, with no Docker, registry or cluster. Stage 1 runs them, so a failing script test stops the run. A copy without the bats submodules skips them with a warning instead, and stage 1 passes, so a run in such a copy leaves `pipeline.sh` untested.
+
+- **Behavioral tests** (`test/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops repo next to it. Stand-in tools in `test/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass. The tests check the happy path of a release on main: the image is pushed with the next version, the commit gets its version tag, the gitops repo gets the test branch commit that starts its pipeline, `newTag` in its `base/kustomization.yaml` names the new version, and the local versioned image is removed.
+
+The stand-ins come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `test/bats/` and `test/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
+
+The submodules were added once, with these commands from the repo root. A fresh clone doesn't need them: `git clone --recurse-submodules` or `git submodule update --init` fetches them.
+```sh
+git submodule add https://github.com/bats-core/bats-core.git test/bats
+git submodule add https://github.com/bats-core/bats-support.git test/test_helper/bats-support
+git submodule add https://github.com/bats-core/bats-assert.git test/test_helper/bats-assert
+```
+Each one is then pinned to a release tag, by checking out the tag in the submodule and committing the change.
 
 ## Image
 The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.

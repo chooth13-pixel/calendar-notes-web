@@ -8,7 +8,14 @@ import tseslint from 'typescript-eslint';
 
 // Lint, code analysis (sonarjs) and risky-code checks (security) in one run.
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'test-results', 'playwright-report']),
+  globalIgnores([
+    'dist',
+    'coverage',
+    'test-results',
+    'playwright-report',
+    'test/bats',
+    'test/test_helper',
+  ]),
   {
     files: ['**/*.{js,ts,tsx}'],
     extends: [

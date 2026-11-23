@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# A stand-in for npm in the script tests. It records the call and passes.
+echo "npm $*" >> "$FAKE_LOG"

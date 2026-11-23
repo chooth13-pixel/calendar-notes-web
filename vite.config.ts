@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'npm-scripts/**/*.test.js'],
     coverage: {
       provider: 'v8',
       reporter: ['text'],

@@ -3,7 +3,7 @@
 # The calendar-notes-web pipeline. Stages run fastest first, and a failing stage stops the run.
 #
 #   Stage 0, pipeline checks: format check of this script.
-#   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan.
+#   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and a security scan of it, on the main branch only.
 #                             A passing image gets the next version, and is pushed to the registry.
@@ -17,16 +17,6 @@
 
 # (-u) treat an unset variable as an error, and (-o pipefail) treat a chain of commands joined by "|" fail when any command in it fails.
 set -uo pipefail
-
-# Move to the folder this script lives in, so it works from any folder.
-cd "$(dirname "$0")"
-
-# Remember when the run started. SECONDS is bash's built-in timer.
-# "readonly" makes bash refuse any later change to the value.
-readonly run_start=$SECONDS
-
-# The branch this run checks. Stage 3 runs only on main.
-readonly branch=$(git branch --show-current)
 
 ## Stages and steps
 
@@ -381,6 +371,7 @@ quick_checks() {
   step "Type check" npm run --silent typecheck
   step "Lint and code analysis" npm run --silent lint
   step "Security scan of the libraries" npm run --silent audit
+  step "Script tests" npm run --silent test:scripts
 }
 
 unit_tests() {
@@ -465,16 +456,33 @@ build_stage() {
 ### Pipeline execution
 ######################
 
-run_stage "Stage 0: pipeline checks" pipeline_checks
-run_stage "Stage 1: quick checks" quick_checks
-run_stage "Stage 2: unit tests" unit_tests
+# check_stages: runs the stages that every run has, on any branch.
+check_stages() {
+  run_stage "Stage 0: pipeline checks" pipeline_checks
+  run_stage "Stage 1: quick checks" quick_checks
+  run_stage "Stage 2: unit tests" unit_tests
+}
 
-readonly skip_reason=$(build_skip_reason "$branch")
-
-if [ -z "$skip_reason" ]; then
+# build_or_skip: runs stage 3, or says why it is skipped. Stage 3 runs only on main.
+# Use it as: build_or_skip "<branch>"
+build_or_skip() {
+  local run_branch=$1 skip_reason
+  skip_reason=$(build_skip_reason "$run_branch")
+  [ -z "$skip_reason" ] || { printf '\n%s\n' "SKIPPED: Stage 3: build. $skip_reason" && return 0; }
   run_stage "Stage 3: build" build_stage
-else
-  printf '\n%s\n' "SKIPPED: Stage 3: build. $skip_reason"
-fi
+}
 
-printf '\n%s\n' "Pipeline passed ($((SECONDS - run_start))s)."
+# main: runs the pipeline from the folder this script lives in, so it works from any folder.
+# "run_start" remembers when the run started. SECONDS is bash's built-in timer.
+main() {
+  local run_start=$SECONDS
+  cd "$(dirname "$0")" || exit 1
+  check_stages
+  build_or_skip "$(git branch --show-current)"
+  printf '\n%s\n' "Pipeline passed ($((SECONDS - run_start))s)."
+}
+
+# The run starts only when this file is run, not when the script tests load it with "source" to test its functions one at a time.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main
+fi

@@ -11,6 +11,7 @@
     "audit": "node npm-scripts/audit-check.js",
     "hooks:on": "git config core.hooksPath .githooks",
     "test": "vitest run --coverage",
+    "test:scripts": "npm-scripts/script-tests.sh",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
