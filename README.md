@@ -109,9 +109,9 @@ The script prints each stage's result and time, and exits with a non-zero code w
 ### Script tests
 `npm run test:scripts` tests `pipeline.sh` itself, with no Docker, registry or cluster. Stage 1 runs them, so a failing script test stops the run. A copy without the bats submodules skips them with a warning instead, and stage 1 passes, so a run in such a copy leaves `pipeline.sh` untested.
 
-- **Behavioral tests** (`test/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops repo next to it. Stand-in tools in `test/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass. The tests check the happy path of a release on main: the image is pushed with the next version, the commit gets its version tag, the gitops repo gets the test branch commit that starts its pipeline, `newTag` in its `base/kustomization.yaml` names the new version, and the local versioned image is removed.
+- **Behavioral tests** (`test/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops repo next to it. Mock tools in `test/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass. The tests check the happy path of a release on main: the image is pushed with the next version, the commit gets its version tag, the gitops repo gets the test branch commit that starts its pipeline, `newTag` in its `base/kustomization.yaml` names the new version, and the local versioned image is removed.
 
-The stand-ins come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `test/bats/` and `test/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
+The mocks come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `test/bats/` and `test/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
 The submodules were added once, with these commands from the repo root. A fresh clone doesn't need them: `git clone --recurse-submodules` or `git submodule update --init` fetches them.
 ```sh

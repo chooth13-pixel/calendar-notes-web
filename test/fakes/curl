@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A stand-in for curl in the script tests, which plays the image registry. It records the call.
+# A mock of curl in the script tests, which plays the image registry. It records the call.
 # A call that asks for the answer code ("%{http_code}") gets FAKE_REGISTRY_ANSWER, 404 (not there) by default. Any other call gets the registry's version list, FAKE_REGISTRY_TAGS, empty by default.
 echo "curl $*" >> "$FAKE_LOG"
 empty_list='{"name":"calendar-notes-web","tags":[]}'

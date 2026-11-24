@@ -1,4 +1,4 @@
-# Shared setup for the script tests: the bats helpers, the stand-in tools, and throwaway repos.
+# Shared setup for the script tests: the bats helpers, the mock tools, and throwaway repos.
 
 # "run --separate-stderr" needs bats 1.5.0 or newer.
 bats_require_minimum_version 1.5.0
@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 load 'test_helper/bats-support/load'
 load 'test_helper/bats-assert/load'
 
-# use_fakes: puts the stand-in tools in test/fakes first on this test's PATH, so the script calls them instead of the real docker, trivy, curl and npm. Each call is written to a log file. The change ends with the test.
+# use_fakes: puts the mock tools in test/fakes first on this test's PATH, so the script calls them instead of the real docker, trivy, curl and npm. Each call is written to a log file. The change ends with the test.
 use_fakes() {
   export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
   export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
@@ -73,14 +73,14 @@ set_pinned_version() {
   git -C "$GITOPS_REPO" diff --quiet || git -C "$GITOPS_REPO" commit --quiet --all --message "Pin $version"
 }
 
-# stub_registry_answer: sets the answer code the stand-in registry gives when asked whether it holds an image: 200 when it does, 404 when it does not, anything else when it can't answer.
+# stub_registry_answer: sets the answer code the mock registry gives when asked whether it holds an image: 200 when it does, 404 when it does not, anything else when it can't answer.
 # Use it as: stub_registry_answer <code>
 stub_registry_answer() {
   local code=$1
   export FAKE_REGISTRY_ANSWER="$code"
 }
 
-# stub_registry_versions: sets the web versions the stand-in registry lists. With no versions, it lists none.
+# stub_registry_versions: sets the web versions the mock registry lists. With no versions, it lists none.
 # Use it as: stub_registry_versions "<version>" ...
 stub_registry_versions() {
   local list
@@ -89,7 +89,7 @@ stub_registry_versions() {
   export FAKE_REGISTRY_TAGS="{\"name\":\"calendar-notes-web\",\"tags\":[${list%,}]}"
 }
 
-# stub_digest: sets the registry fingerprint the stand-in docker gives a pushed image. An empty one means the image has none.
+# stub_digest: sets the registry fingerprint the mock docker gives a pushed image. An empty one means the image has none.
 # Use it as: stub_digest "<fingerprint>"
 stub_digest() {
   local digest=$1

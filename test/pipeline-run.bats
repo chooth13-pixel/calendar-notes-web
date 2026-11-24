@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and stand-in tools for npm, docker, trivy and curl. They check the happy path of a release on main. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker, trivy and curl. They check the happy path of a release on main. The layout follows TESTS.md.
 
 load helpers
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A stand-in for docker in the script tests. It records the call and passes.
+# A mock of docker in the script tests. It records the call and passes.
 # "image inspect" answers with a made-up image ID, or with a registry fingerprint when the caller asks for RepoDigests. FAKE_DIGEST changes the fingerprint, and an empty FAKE_DIGEST means the image has none.
 echo "docker $*" >> "$FAKE_LOG"
 [ "$1 $2" = "image inspect" ] || exit 0
