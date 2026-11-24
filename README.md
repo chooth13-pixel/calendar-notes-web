@@ -21,7 +21,7 @@ The script tests use bats, kept as git submodules in `test/`. Clone with `git cl
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `npm-scripts/` |
-| `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows a summary and only the failed tests, with why they failed. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes |
+| `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server |
 | `npm run build` | Builds the web repo into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
