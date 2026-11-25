@@ -124,6 +124,8 @@ Each one is then pinned to a release tag, by checking out the tag in the submodu
 ## Image
 The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
 
+nginx logs each request to the console. It also sends one line per request over syslog to `127.0.0.1:5531`, in the `reader` format set in `nginx.conf`, for a log reader running beside it to turn into request, error and response time numbers. The cluster's health check requests, which carry the `kube-probe` browser name, are left out of those lines. If nothing listens there, the line is dropped and serving carries on. The log reader and its copy of the format live in the `calendar-notes-gitops` repo, so a change to the format is made in both.
+
 The pipeline gives each image its version (see Pipeline). A version has three numbers: major, minor and patch.
 
 - Major and minor are set by hand, as the `version` in `package.json`. Its patch number is not used.
