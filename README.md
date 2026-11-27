@@ -124,7 +124,7 @@ The script prints each stage's result and time, and exits with a non-zero code w
 ## Image
 The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
 
-nginx logs each request to the console. It also sends one line per request over syslog to `127.0.0.1:5531`, in the `reader` format set in `nginx.conf`, for a log reader running beside it to turn into request, error and response time numbers. The cluster's health check requests, which carry the `kube-probe` browser name, are left out of those lines. If nothing listens there, the line is dropped and serving carries on. The log reader and its copy of the format live in the `calendar-notes-gitops` repo, so a change to the format is made in both.
+nginx records each request as one structured event, a JSON object in the `event` format set in `nginx.conf`, with the fields `time`, `method`, `path`, `status`, `bytes` and `request_time`. It writes each event to the console, for a log collector to send to a log store. It also sends each event over syslog to `127.0.0.1:5531`, for a log reader running beside it to turn into request, error and response time numbers. If nothing listens there, the event is dropped and serving carries on. The cluster's health check requests, which carry the `kube-probe` browser name, are left out of both. The log reader and its copy of the field names live in the `calendar-notes-gitops` repo. A change to the fields is made there first, with the reader accepting both the old and the new fields, and then here.
 
 The pipeline gives each image its version (see Pipeline). A version has three numbers: major, minor and patch.
 
