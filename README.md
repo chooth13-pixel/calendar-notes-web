@@ -12,7 +12,7 @@ npm run dev
 
 The script tests use bats, kept as git submodules in `test/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
 
-## Checks
+## npm scripts
 | Command | What it does |
 |---|---|
 | `npm run format:check` | Checks the code layout with Prettier and changes nothing. Markdown is left out |
@@ -52,6 +52,21 @@ A plain local script in this repo, `pipeline.sh`. Run it by hand from the root o
 ```
 
 Its script conventions are in [SCRIPTS.md](SCRIPTS.md). Its test conventions are in [TESTS.md](TESTS.md).
+
+### Script tests
+`npm run test:scripts` tests `pipeline.sh` itself, with no Docker, registry or cluster. Stage 1 runs them, so a failing script test stops the run. A copy without the bats submodules skips them with a warning instead, and stage 1 passes, so a run in such a copy leaves `pipeline.sh` untested.
+
+- **Behavioral tests** (`test/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops repo next to it. Mock tools in `test/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass. The tests check the happy path of a release on main: the image is pushed with the next version, the commit gets its version tag, the gitops repo gets the test branch commit that starts its pipeline, `newTag` in its `base/kustomization.yaml` names the new version, and the local versioned image is removed.
+
+The mocks come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `test/bats/` and `test/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
+
+The submodules were added once, with these commands from the repo root. A fresh clone doesn't need them: `git clone --recurse-submodules` or `git submodule update --init` fetches them.
+```sh
+git submodule add https://github.com/bats-core/bats-core.git test/bats
+git submodule add https://github.com/bats-core/bats-support.git test/test_helper/bats-support
+git submodule add https://github.com/bats-core/bats-assert.git test/test_helper/bats-assert
+```
+Each one is then pinned to a release tag, by checking out the tag in the submodule and committing the change.
 
 ### Starting on main
 Git hooks in `.githooks/` start the pipeline on their own whenever a change reaches the main branch: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A commit on any other branch starts nothing. Switch the hooks on once in each copy of the repo:
@@ -105,21 +120,6 @@ git -C <gitops-dir> branch --list 'test/*'
 ```
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
-
-### Script tests
-`npm run test:scripts` tests `pipeline.sh` itself, with no Docker, registry or cluster. Stage 1 runs them, so a failing script test stops the run. A copy without the bats submodules skips them with a warning instead, and stage 1 passes, so a run in such a copy leaves `pipeline.sh` untested.
-
-- **Behavioral tests** (`test/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops repo next to it. Mock tools in `test/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass. The tests check the happy path of a release on main: the image is pushed with the next version, the commit gets its version tag, the gitops repo gets the test branch commit that starts its pipeline, `newTag` in its `base/kustomization.yaml` names the new version, and the local versioned image is removed.
-
-The mocks come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `test/bats/` and `test/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
-
-The submodules were added once, with these commands from the repo root. A fresh clone doesn't need them: `git clone --recurse-submodules` or `git submodule update --init` fetches them.
-```sh
-git submodule add https://github.com/bats-core/bats-core.git test/bats
-git submodule add https://github.com/bats-core/bats-support.git test/test_helper/bats-support
-git submodule add https://github.com/bats-core/bats-assert.git test/test_helper/bats-assert
-```
-Each one is then pinned to a release tag, by checking out the tag in the submodule and committing the change.
 
 ## Image
 The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
