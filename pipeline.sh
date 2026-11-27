@@ -7,7 +7,7 @@
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and a security scan of it, on the main branch only.
 #                             A passing image gets the next version, and is pushed to the registry.
-#                             The version is then sent to calendar-notes-gitops as a test version, with a line that says whether the registry already held the image. Only calendar-notes-web:build is kept on this machine.
+#                             The version is then sent to calendar-notes-gitops as a test version, pinned with its registry fingerprint, with a line that says whether the registry already held the image. Only calendar-notes-web:build is kept on this machine.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -158,21 +158,14 @@ drop_failed_build() {
   [ "$result" -eq 0 ] || docker image rm calendar-notes-web:build > /dev/null 2>&1
 }
 
-# registry_digest: prints the registry fingerprint (digest) of a pushed version, such as sha256:..., from local Docker.
-# "RepoDigests" lists names such as localhost:5001/calendar-notes-web@sha256:..., and "sed" keeps the part after "@".
-# Use it as: registry_digest "<version>"
-registry_digest() {
-  local version=$1
-  docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$registry/calendar-notes-web:$version" | sed -n "s|^$registry/calendar-notes-web@||p" | head -n 1
-}
-
-# digest_line: prints the image line for a new image, which carries its registry fingerprint.
-# Use it as: digest_line "<version>"
-digest_line() {
-  local version=$1 digest
-  digest=$(registry_digest "$version")
-  [ -n "$digest" ] && echo "Image: $digest" && return 0
-  echo "No registry fingerprint was found for version $version." >&2
+# registry_fingerprint: asks the registry for the fingerprint of the pushed version, such as sha256:..., which the deploy side pins beside the version and the image line names. The registry is asked, not local Docker, because the cluster fetches by the registry's own fingerprint, and local Docker may remember an older one for the same image. It works the same whether the registry held the image before the push or not.
+# The registry sends it in the "Docker-Content-Digest" header of the version's manifest. "tr" removes the carriage returns that end each header line.
+# Use it as: registry_fingerprint "<version>"
+registry_fingerprint() {
+  local version=$1 fingerprint
+  fingerprint=$(curl -s -I -H "Accept: $image_types" "http://$registry/v2/calendar-notes-web/manifests/$version" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest:[[:space:]]*//p' | head -n 1)
+  [[ "$fingerprint" == sha256:* ]] && echo "$fingerprint" && return 0
+  echo "The registry gave no fingerprint for version $version." >&2
   return 1
 }
 
@@ -195,12 +188,12 @@ image_in_registry() {
   return 1
 }
 
-# describe_image: prints the image line for the test version's commit, which calendar-notes-gitops's image cleanup reads. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
-# Use it as: describe_image "<version>" "<yes or no: in the registry before the push>"
+# describe_image: prints the image line for the test version's commit, which calendar-notes-gitops's image cleanup reads. A new image gets its registry fingerprint, the same one that is pinned, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
+# Use it as: describe_image "<fingerprint>" "<yes or no: in the registry before the push>"
 describe_image() {
-  local version=$1 known=$2
+  local fingerprint=$1 known=$2
   [ "$known" = yes ] && echo "Image already in the registry" && return 0
-  digest_line "$version"
+  echo "Image: $fingerprint"
 }
 
 # tidy_local_images: keeps only calendar-notes-web:build on this machine. It removes the versioned name the push needed, and the previous build's image when this build made a new one. Docker refuses to remove an image that still has another name, such as one given by hand, so that one stays. Nothing here fails the run.
@@ -218,118 +211,14 @@ tidy_local_images() {
 # It is the folder next to this one, unless GITOPS_REPO names another.
 readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 
-# has_gitops_main: fails when there is no calendar-notes-gitops repo with a main branch.
-has_gitops_main() {
-  # "git rev-parse --verify" succeeds only when the named branch exists.
-  # "2>&1" hides git's own error line too, because the line below says it more clearly.
-  if ! git -C "$gitops_repo" rev-parse --verify --quiet refs/heads/main > /dev/null 2>&1; then
-    echo "No calendar-notes-gitops repo with a main branch at \"$gitops_repo\"."
-    return 1
-  fi
-}
-
-# test_branch_free: fails when calendar-notes-gitops already has the test branch.
-# Use it as: test_branch_free "<test branch>"
-test_branch_free() {
-  local test_branch=$1
-  if git -C "$gitops_repo" rev-parse --verify --quiet "refs/heads/$test_branch" > /dev/null; then
-    echo "calendar-notes-gitops already has a branch named $test_branch."
-    return 1
-  fi
-}
-
-# gitops_clean: fails when the calendar-notes-gitops folder has uncommitted changes, because the test version is written in that folder.
-gitops_clean() {
-  [ -z "$(git -C "$gitops_repo" status --porcelain)" ] && return 0
-  echo "The calendar-notes-gitops folder has uncommitted changes. Commit or remove them first."
-  return 1
-}
-
-# gitops_ready: succeeds when calendar-notes-gitops can take the test branch.
-# Use it as: gitops_ready "<test branch>"
-gitops_ready() {
-  local test_branch=$1
-  has_gitops_main && gitops_clean && test_branch_free "$test_branch"
-}
-
-# check_one_newtag: fails unless the file names exactly one version, so the right line is the one that changes.
-# Use it as: check_one_newtag "<file>"
-check_one_newtag() {
-  local file=$1
-  # grep -c count lines
-  if [ "$(grep -c 'newTag:' "$file")" != "1" ]; then
-    echo "Expected exactly one \"newTag:\" line in base/kustomization.yaml."
-    return 1
-  fi
-}
-
-# set_new_tag: replaces what follows "newTag:" in the file with the version.
-# Use it as: set_new_tag "<file>" "<version>"
-set_new_tag() {
-  local file=$1 version=$2
-  # "-i.bak" edits the file in place and keeps a copy.
-  # It is added so that it is compatible across platforms.
-  # The copy is then removed, because nothing needs it.
-  sed -i.bak -E "s/^([[:space:]]*newTag:[[:space:]]*).*/\1$version/" "$file" || return 1
-  rm "$file.bak"
-}
-
-# commit_test_version: commits the changed version in the calendar-notes-gitops folder, with the image line as the message's body.
-# The commit starts calendar-notes-gitops's own pipeline through its git hooks, and waits for it. Its result does not change this commit's result.
-# Use it as: commit_test_version "<version>" "<image line>"
-commit_test_version() {
-  local version=$1 note=$2
-  # "git diff --quiet" succeeds when nothing changed, which means main already has this version.
-  if git -C "$gitops_repo" diff --quiet; then
-    echo "The main branch of calendar-notes-gitops already has this version ($version)."
-    return 1
-  fi
-  git -C "$gitops_repo" commit --quiet --all --message "Pin web version $version" --message "$note"
-}
-
-# write_test_version: makes the test branch in the calendar-notes-gitops folder and commits the version on it.
-# Use it as: write_test_version "<test branch>" "<version>" "<image line>"
-write_test_version() {
-  local test_branch=$1 version=$2 note=$3
-  # The file in calendar-notes-gitops that names the web version to run.
-  local file="$gitops_repo/base/kustomization.yaml"
-  # "git switch -c" makes the new branch and moves the folder onto it, and "main" is the branch it starts from.
-  git -C "$gitops_repo" switch --quiet -c "$test_branch" main || return 1
-  check_one_newtag "$file" && set_new_tag "$file" "$version" && commit_test_version "$version" "$note"
-}
-
-# discard_test_version: a test version that could not be written leaves nothing behind: the folder goes back to where it was, and the branch is deleted.
-# "git checkout --force -" goes back to the branch or commit the folder was on before, and throws away the half-written change. It runs only when the folder reached the test branch.
-# It always fails, because the test version was not sent.
-# Use it as: discard_test_version "<test branch>" "<version>"
-discard_test_version() {
-  local test_branch=$1 version=$2
-  [ "$(git -C "$gitops_repo" branch --show-current)" != "$test_branch" ] || git -C "$gitops_repo" checkout --quiet --force -
-  git -C "$gitops_repo" branch --quiet -D "$test_branch" 2> /dev/null
+# send_test_version: hands the version, its registry fingerprint and the image line to calendar-notes-gitops's pin-web.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline. Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
+# The pipeline in calendar-notes-gitops runs inside the call, and its result does not change this one. A pin that can't be made leaves nothing behind there.
+# Use it as: send_test_version "<version>" "<image line>" "<fingerprint>"
+send_test_version() {
+  local version=$1 note=$2 fingerprint=$3
+  "$gitops_repo/pin-web.sh" "$version" "$fingerprint" "$note" && return 0
   echo "The test version was not sent. Image $version is in the registry, and a new test version needs a new commit."
   return 1
-}
-
-# place_test_version: writes the test version, or discards it when writing fails.
-# Use it as: place_test_version "<test branch>" "<version>" "<image line>"
-place_test_version() {
-  local test_branch=$1 version=$2 note=$3
-  if write_test_version "$test_branch" "$version" "$note"; then
-    echo "Sent: branch $test_branch in calendar-notes-gitops."
-  else
-    discard_test_version "$test_branch" "$version"
-  fi
-}
-
-# send_test_version: sends the version to calendar-notes-gitops as a test version.
-# The test version is one commit on its own branch, such as test/web-0.1.0, made from the main branch in the calendar-notes-gitops folder.
-# This script does not change that main branch or the promoted desired state. calendar-notes-gitops's own run moves its main when the tests pass.
-# Use it as: send_test_version "<version>" "<image line>"
-send_test_version() {
-  local version=$1 note=$2
-  local test_branch="test/web-$version"
-  gitops_ready "$test_branch" || return 1
-  place_test_version "$test_branch" "$version" "$note"
 }
 
 ## Stage 3 decision
@@ -393,24 +282,27 @@ image_steps() {
 }
 
 # finish_release: sends the test version, then keeps only calendar-notes-web:build on this machine.
-# Use it as: finish_release "<version>" "<previous image ID>" "<image line>"
+# Use it as: finish_release "<version>" "<previous image ID>" "<image line>" "<fingerprint>"
 finish_release() {
-  local version=$1 previous=$2 note=$3
+  local version=$1 previous=$2 note=$3 fingerprint=$4
   # The test version goes after the tag, so one that fails still never lets the version be reused.
-  step "Send the test version" send_test_version "$version" "$note"
+  step "Send the test version" send_test_version "$version" "$note" "$fingerprint"
   step "Keep only the latest local image" tidy_local_images "$version" "$previous"
   printf '\n%s\n' "Version $version is in the registry, and its test version is in calendar-notes-gitops."
 }
 
-# send_described: works out the image line, shows it, then finishes the release.
-# The line is captured, not stored globally, so a failure is checked here (see versioned_release).
+# send_described: asks the registry for the version's fingerprint, works out the image line from it, shows both, then finishes the release.
+# Both are captured, not stored globally, so a failure is checked here (see versioned_release).
 # Use it as: send_described "<version>" "<previous image ID>" "<yes or no: in the registry before the push>"
 send_described() {
-  local version=$1 previous=$2 known=$3 note
+  local version=$1 previous=$2 known=$3 note fingerprint
+  step_header "Ask the registry for the fingerprint"
+  fingerprint=$(registry_fingerprint "$version") || fail_run "Ask the registry for the fingerprint"
+  echo "Fingerprint: $fingerprint"
   step_header "Describe the image"
-  note=$(describe_image "$version" "$known") || fail_run "Describe the image"
+  note=$(describe_image "$fingerprint" "$known")
   echo "$note"
-  finish_release "$version" "$previous" "$note"
+  finish_release "$version" "$previous" "$note" "$fingerprint"
 }
 
 # release_steps: pushes the scanned image, tags the commit, then describes the image and sends the test version.

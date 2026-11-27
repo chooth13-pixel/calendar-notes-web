@@ -30,13 +30,13 @@ make_web_repo() {
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
 
-# make_gitops_repo: makes a throwaway gitops repo whose base/kustomization.yaml pins web version 0.1.0, on main with one commit.
+# make_gitops_repo: makes a throwaway gitops folder whose pin-web.sh is a mock: it records its call in the log, and passes, or fails when FAKE_PIN_RESULT is not 0.
 # Use it as: make_gitops_repo "<folder>"
 make_gitops_repo() {
   local dir=$1
-  git init --quiet --initial-branch=main "$dir"
-  mkdir "$dir/base" && printf 'images:\n  - name: calendar-notes-web\n    newTag: 0.1.0\n' > "$dir/base/kustomization.yaml"
-  git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
+  mkdir "$dir"
+  printf '#!/usr/bin/env bash\necho "pin-web.sh $*" >> "$FAKE_LOG"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/pin-web.sh"
+  chmod +x "$dir/pin-web.sh"
 }
 
 # set_up_repos: makes both throwaway repos side by side, and points the pipeline at the gitops one.
@@ -65,14 +65,6 @@ set_package_version() {
   git -C "$WEB" diff --quiet || git -C "$WEB" commit --quiet --all --message "Set version $version"
 }
 
-# set_pinned_version: sets the web version that the throwaway gitops repo's base/kustomization.yaml pins, and commits it when it changed, so the folder stays clean.
-# Use it as: set_pinned_version "<version>"
-set_pinned_version() {
-  local version=$1
-  printf 'images:\n  - name: calendar-notes-web\n    newTag: %s\n' "$version" > "$GITOPS_REPO/base/kustomization.yaml"
-  git -C "$GITOPS_REPO" diff --quiet || git -C "$GITOPS_REPO" commit --quiet --all --message "Pin $version"
-}
-
 # stub_registry_answer: sets the answer code the mock registry gives when asked whether it holds an image: 200 when it does, 404 when it does not, anything else when it can't answer.
 # Use it as: stub_registry_answer <code>
 stub_registry_answer() {
@@ -89,9 +81,9 @@ stub_registry_versions() {
   export FAKE_REGISTRY_TAGS="{\"name\":\"calendar-notes-web\",\"tags\":[${list%,}]}"
 }
 
-# stub_digest: sets the registry fingerprint the mock docker gives a pushed image. An empty one means the image has none.
-# Use it as: stub_digest "<fingerprint>"
-stub_digest() {
-  local digest=$1
-  export FAKE_DIGEST="$digest"
+# stub_registry_fingerprint: sets the fingerprint the mock registry gives for a version's manifest. An empty one means the registry sends none.
+# Use it as: stub_registry_fingerprint "<fingerprint>"
+stub_registry_fingerprint() {
+  local fingerprint=$1
+  export FAKE_REGISTRY_FINGERPRINT="$fingerprint"
 }
