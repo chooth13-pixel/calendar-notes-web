@@ -2,6 +2,18 @@
 
 The React app, served by nginx. It owns the seed data.
 
+## Contents
+- [Getting started](#getting-started)
+- [npm scripts](#npm-scripts)
+  - [Allow list](#allow-list)
+- [Pipeline](#pipeline)
+  - [Script tests](#script-tests)
+  - [Starting on main](#starting-on-main)
+  - [Test version](#test-version)
+- [Image](#image)
+  - [Base image](#base-image)
+  - [Versions](#versions)
+
 ## Getting started
 Needs Node 24 or later.
 
