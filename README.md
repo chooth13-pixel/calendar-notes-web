@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-The script tests use bats, kept as git submodules in `test/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
+The script tests use bats, kept as git submodules in `scripts/tests/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
 
 ## npm scripts
 | Command | What it does |
@@ -32,7 +32,7 @@ The script tests use bats, kept as git submodules in `test/`. Clone with `git cl
 | `npm run typecheck` | Type check with TypeScript |
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
-| `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `npm-scripts/` |
+| `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `scripts/` |
 | `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server. The pipeline also packs these tests into the test image (see Test version) |
 | `npm run build` | Builds the web repo into `dist/` |
@@ -44,7 +44,7 @@ The app's `format:check` and `format` leave `.sh` files out. Only the two pipeli
 `package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
 
 ### Allow list
-`npm run audit` runs `npm-scripts/audit-check.js`, which runs `npm audit` and lists each advisory (vulnerability) once, with its severity and package. A package that is flagged only because it pulls in a flagged package isn't listed again.
+`npm run audit` runs `scripts/audit-check.js`, which runs `npm audit` and lists each advisory (vulnerability) once, with its severity and package. A package that is flagged only because it pulls in a flagged package isn't listed again.
 
 Sometimes a high or critical advisory has no fixed version yet. After its risk to this repo has been reviewed, it can go on the allow list, `audit-allow.json`, so it doesn't stop every run. Each entry has:
 
@@ -60,7 +60,7 @@ Every other high or critical advisory still stops the run. An entry for an advis
 A plain local script in this repo, `pipeline.sh`. Run it by hand from the root of this repo:
 
 ```sh
-./pipeline.sh
+./scripts/pipeline.sh
 ```
 
 Its script conventions are in [SCRIPTS.md](SCRIPTS.md). Its test conventions are in [TESTS.md](TESTS.md).
@@ -68,15 +68,15 @@ Its script conventions are in [SCRIPTS.md](SCRIPTS.md). Its test conventions are
 ### Script tests
 `npm run test:scripts` tests `pipeline.sh` itself, with no Docker, registry or cluster. Stage 1 runs them, so a failing script test stops the run. A copy without the bats submodules skips them with a warning instead, and stage 1 passes, so a run in such a copy leaves `pipeline.sh` untested.
 
-- **Behavioral tests** (`test/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops folder next to it whose `pin.sh` is a mock. Mock tools in `test/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass, and the mock `curl` plays the registry. The tests check a release on main: the image is pushed with the next version, the test image is built from `e2e.Dockerfile`, scanned and pushed with the same version, the commit gets its version tag, `pin.sh` gets the app's name `web`, the version, the registry's fingerprint and both image lines, the local versioned image is removed, and the run fails when the registry gives no fingerprint or the pin fails.
+- **Behavioral tests** (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops folder next to it whose `pin.sh` is a mock. Mock tools in `scripts/tests/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass, and the mock `curl` plays the registry. The tests check a release on main: the image is pushed with the next version, the test image is built from `e2e.Dockerfile`, scanned and pushed with the same version, the commit gets its version tag, `pin.sh` gets the app's name `web`, the version, the registry's fingerprint and both image lines, the local versioned image is removed, and the run fails when the registry gives no fingerprint or the pin fails.
 
-The mocks come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `test/bats/` and `test/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
+The mocks come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
 The submodules were added once, with these commands from the repo root. A fresh clone doesn't need them: `git clone --recurse-submodules` or `git submodule update --init` fetches them.
 ```sh
-git submodule add https://github.com/bats-core/bats-core.git test/bats
-git submodule add https://github.com/bats-core/bats-support.git test/test_helper/bats-support
-git submodule add https://github.com/bats-core/bats-assert.git test/test_helper/bats-assert
+git submodule add https://github.com/bats-core/bats-core.git scripts/tests/bats
+git submodule add https://github.com/bats-core/bats-support.git scripts/tests/test_helper/bats-support
+git submodule add https://github.com/bats-core/bats-assert.git scripts/tests/test_helper/bats-assert
 ```
 Each one is then pinned to a release tag, by checking out the tag in the submodule and committing the change.
 

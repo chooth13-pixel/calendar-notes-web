@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the script tests in test/ with bats, which comes as git submodules. For each test file, it shows a summary line with its passed and failed counts, followed by its failed tests, each with why it failed; last comes the total. A copy without the submodules skips the tests with a warning, and passes.
+# Runs the script tests in scripts/tests/ with bats, which comes as git submodules. For each test file, it shows a summary line with its passed and failed counts, followed by its failed tests, each with why it failed; last comes the total. A copy without the submodules skips the tests with a warning, and passes.
 # Use it as: npm run test:scripts
 # To see every test, pass bats' own options, such as: npm run test:scripts -- --formatter tap
 
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.." || exit 1
 # "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, even when bats catches Ctrl-C and exits on its own, which would otherwise go on to the next test file.
 trap 'exit 130' INT
 
-tests="test"
+tests="scripts/tests"
 bats="$tests/bats/bin/bats"
 helpers=("$tests/test_helper/bats-support/load.bash" "$tests/test_helper/bats-assert/load.bash")
 

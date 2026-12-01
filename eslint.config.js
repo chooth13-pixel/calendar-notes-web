@@ -13,8 +13,8 @@ export default defineConfig([
     'coverage',
     'test-results',
     'playwright-report',
-    'test/bats',
-    'test/test_helper',
+    'scripts/tests/bats',
+    'scripts/tests/test_helper',
   ]),
   {
     files: ['**/*.{js,ts,tsx}'],
@@ -31,7 +31,7 @@ export default defineConfig([
   },
   // Scripts and the Playwright tests run in Node, not the browser.
   {
-    files: ['npm-scripts/**/*.js', 'e2e/**/*.ts', 'playwright.config.ts'],
+    files: ['scripts/**/*.js', 'e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: globals.node,
     },

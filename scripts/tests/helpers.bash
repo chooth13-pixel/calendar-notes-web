@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 load 'test_helper/bats-support/load'
 load 'test_helper/bats-assert/load'
 
-# use_fakes: puts the mock tools in test/fakes first on this test's PATH, so the script calls them instead of the real docker, trivy, curl and npm. Each call is written to a log file. The change ends with the test.
+# use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the script calls them instead of the real docker, trivy, curl and npm. Each call is written to a log file. The change ends with the test.
 use_fakes() {
   export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
   export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
@@ -25,7 +25,8 @@ isolate_git() {
 make_web_repo() {
   local dir=$1
   git init --quiet --initial-branch=main "$dir"
-  cp "$BATS_TEST_DIRNAME/../pipeline.sh" "$dir/"
+  mkdir "$dir/scripts"
+  cp "$BATS_TEST_DIRNAME/../pipeline.sh" "$dir/scripts/"
   echo '{ "version": "0.2.0" }' > "$dir/package.json"
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
@@ -34,9 +35,9 @@ make_web_repo() {
 # Use it as: make_gitops_repo "<folder>"
 make_gitops_repo() {
   local dir=$1
-  mkdir "$dir"
-  printf '#!/usr/bin/env bash\necho "pin.sh $*" >> "$FAKE_LOG"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/pin.sh"
-  chmod +x "$dir/pin.sh"
+  mkdir -p "$dir/scripts"
+  printf '#!/usr/bin/env bash\necho "pin.sh $*" >> "$FAKE_LOG"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/scripts/pin.sh"
+  chmod +x "$dir/scripts/pin.sh"
 }
 
 # set_up_repos: makes both throwaway repos side by side, and points the pipeline at the gitops one.

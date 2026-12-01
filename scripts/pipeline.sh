@@ -233,7 +233,7 @@ readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 # Use it as: send_test_version "<version>" "<image lines>" "<fingerprint>"
 send_test_version() {
   local version=$1 note=$2 fingerprint=$3
-  "$gitops_repo/pin.sh" "$app_name" "$version" "$fingerprint" "$note" && return 0
+  "$gitops_repo/scripts/pin.sh" "$app_name" "$version" "$fingerprint" "$note" && return 0
   echo "The test version was not sent. Version $version is in the registry, and a new test version needs a new commit."
   return 1
 }
@@ -410,7 +410,7 @@ build_or_skip() {
 # "run_start" remembers when the run started. SECONDS is bash's built-in timer.
 main() {
   local run_start=$SECONDS
-  cd "$(dirname "$0")" || exit 1
+  cd "$(dirname "$0")/.." || exit 1
   check_stages
   build_or_skip "$(git branch --show-current)"
   printf '\n%s\n' "Pipeline passed ($((SECONDS - run_start))s)."

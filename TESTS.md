@@ -2,6 +2,15 @@
 
 Every test in this repo follows these conventions: the unit tests (Vitest), the behavioral script tests (bats) and the end-to-end tests (Playwright).
 
+## Layout
+
+- `scripts/` holds the scripts: `pipeline.sh`, the test runner `script-tests.sh` and the audit check `audit-check.js`.
+- `scripts/tests/` holds the script tests: the test files (`*.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), the audit check's unit test (`audit-check.test.js`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`).
+- The other unit tests sit next to the code they test, in `src/`.
+- `e2e/` holds the end-to-end tests.
+
+## Conventions
+
 - **Arrange, act, assert:** each test's body has three sections, in this order, each opened by a comment: `Arrange` sets up what the test needs, `Act` does the one thing under test, and `Assert` checks the result. When the shared setup already arranges everything, the `Arrange` comment says so.
 - **Values set in the test:** shared setup, such as bats' `setup`, builds only the common ground, such as the mock tools and throwaway repos. Each test sets the values it depends on in its own `Arrange`, with shared helper functions such as `set_package_version 0.2.0` or `stub_registry_answer 200`, even when they match the setup's defaults.
 - **Grouped by function:** unit tests are grouped by the function under test, under a heading named after it, such as `describe('judge', …)` in Vitest.
@@ -27,7 +36,7 @@ For example, in bats:
   export FAKE_PIN_RESULT=1
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   assert_failure

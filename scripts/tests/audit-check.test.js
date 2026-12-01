@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vulnerabilityId, judge, listVulnerabilities } from './audit-check.js';
+import { vulnerabilityId, judge, listVulnerabilities } from '../audit-check.js';
 
 const allowList = [
   { id: 'GHSA-aaaa-bbbb-cccc', reason: 'No fix yet.', until: '2026-12-18' },

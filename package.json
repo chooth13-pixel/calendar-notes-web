@@ -8,15 +8,15 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "audit": "node npm-scripts/audit-check.js",
+    "audit": "node scripts/audit-check.js",
     "hooks:on": "git config core.hooksPath .githooks",
     "test": "vitest run --coverage",
-    "test:scripts": "npm-scripts/script-tests.sh",
+    "test:scripts": "scripts/script-tests.sh",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "format:pipeline": "prettier --write --plugin=prettier-plugin-sh pipeline.sh",
-    "format:check:pipeline": "prettier --check --plugin=prettier-plugin-sh pipeline.sh"
+    "format:pipeline": "prettier --write --plugin=prettier-plugin-sh scripts/pipeline.sh",
+    "format:check:pipeline": "prettier --check --plugin=prettier-plugin-sh scripts/pipeline.sh"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -22,7 +22,7 @@ setup() {
   stub_registry_answer 404
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   run grep --fixed-strings --line-regexp "docker build --provenance=false -f e2e.Dockerfile -t calendar-notes-web-e2e:build ." "$FAKE_LOG"
@@ -45,7 +45,7 @@ setup() {
   stub_registry_answer 404
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   run grep --fixed-strings --line-regexp "docker push localhost:5001/calendar-notes-web:0.2.1" "$FAKE_LOG"
@@ -67,7 +67,7 @@ setup() {
   stub_registry_answer 404
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   run git -C "$WEB" tag --points-at HEAD
@@ -87,7 +87,7 @@ setup() {
   stub_registry_answer 404
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   run git -C "$WEB" cat-file -t v0.2.1
@@ -116,7 +116,7 @@ setup() {
   stub_registry_fingerprint sha256:abc
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   run grep --fixed-strings --line-regexp "pin.sh web 0.2.1 sha256:abc Web image: sha256:abc (for cleanup purpose)" "$FAKE_LOG"
@@ -139,7 +139,7 @@ setup() {
   stub_registry_fingerprint ""
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   assert_failure
@@ -160,7 +160,7 @@ setup() {
   stub_registry_answer 404
 
   # Act
-  run "$WEB/pipeline.sh"
+  run "$WEB/scripts/pipeline.sh"
 
   # Assert
   run grep --fixed-strings --line-regexp "docker image rm localhost:5001/calendar-notes-web:0.2.1" "$FAKE_LOG"

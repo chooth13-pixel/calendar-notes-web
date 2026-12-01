@@ -4,4 +4,4 @@ coverage/
 .git/
 test-results/
 playwright-report/
-test/
+scripts/
