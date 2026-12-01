@@ -74,6 +74,32 @@ setup() {
   assert_output "v0.2.1"
 }
 
+# GIVEN a new commit after v0.2.0 on main
+# WHEN the pipeline runs
+# THEN the v0.2.1 tag is annotated
+# AND its message is "Version 0.2.1"
+# AND it has a tagger and a date
+@test "given a new commit after v0.2.0 on main, when the pipeline runs, then the v0.2.1 tag is annotated, its message is Version 0.2.1 and it has a tagger and a date" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+
+  # Act
+  run "$WEB/pipeline.sh"
+
+  # Assert
+  run git -C "$WEB" cat-file -t v0.2.1
+  assert_output "tag"
+  run git -C "$WEB" for-each-ref --format="%(contents:subject)" refs/tags/v0.2.1
+  assert_output "Version 0.2.1"
+  run git -C "$WEB" for-each-ref --format="%(taggername) %(taggeremail)" refs/tags/v0.2.1
+  assert_output "Test <test@example.invalid>"
+  run git -C "$WEB" for-each-ref --format="%(taggerdate:unix)" refs/tags/v0.2.1
+  assert_output --regexp '^[0-9]+$'
+}
+
 # Feature: Test version hand-off
 
 # GIVEN a new commit after v0.2.0 on main

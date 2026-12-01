@@ -49,11 +49,11 @@ set_up_repos() {
 
 ## Values a test depends on, set in its Arrange section
 
-# tag_version: tags the current commit of the throwaway web repo with the version, then adds an empty commit after it, so the commit the pipeline runs on has no version yet.
+# tag_version: tags the current commit of the throwaway web repo with the version, as an annotated tag like the pipeline makes, then adds an empty commit after it, so the commit the pipeline runs on has no version yet.
 # Use it as: tag_version "<version>"
 tag_version() {
   local version=$1
-  git -C "$WEB" tag "v$version"
+  git -C "$WEB" tag -a "v$version" -m "Version $version"
   git -C "$WEB" commit --quiet --allow-empty --message "Change after v$version"
 }
 

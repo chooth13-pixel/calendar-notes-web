@@ -352,7 +352,7 @@ release_steps() {
   # push is still needed even if identical previous image exists in the registry because pull will need it's version tag
   step "Push the image" push_image "$app_image" "$version"
   step "Push the test image" push_image "$test_image" "$version"
-  step "Tag the commit" git tag "v$version"
+  step "Tag the commit" git tag -a "v$version" -m "Version $version"
   send_described "$version" "$previous" "$previous_test" "$known" "$known_test"
 }
 
