@@ -6,23 +6,31 @@ Every test in this repo follows these conventions: the unit tests (Vitest), the 
 - **Values set in the test:** shared setup, such as bats' `setup`, builds only the common ground, such as the mock tools and throwaway repos. Each test sets the values it depends on in its own `Arrange`, with shared helper functions such as `set_package_version 0.2.0` or `stub_registry_answer 200`, even when they match the setup's defaults.
 - **Grouped by function:** unit tests are grouped by the function under test, under a heading named after it, such as `describe('judge', …)` in Vitest.
 - **One act per test:** a test checks one action. Two actions to check are two tests.
-- **Gherkin names:** a test's name reads "given <starting state>, when <action>, then <expected result>", in plain words, as one sentence.
+- **Gherkin names:** a test's name reads "given <starting state>, when <action>, then <expected result>", in plain words, as one sentence. The starting state is only what holds before the action. Something that happens during the action, such as the end-to-end tests failing or a tool failing, joins the action with "and": "when the pipeline runs and the end-to-end tests fail". Several expected results are joined with "and" too.
+- **Gherkin comment (bats):** above each `@test`, a comment gives the same name with one part per line: `# GIVEN`, `# WHEN` and `# THEN`, each followed by an `# AND` line for every extra part joined with "and" in the name. The comment and the name always say the same thing, so a change to one is made to both.
+- **Grouped by feature (bats):** tests are grouped by the feature they check, each group opened by a `# Feature: <name>` comment and a blank line, such as `# Feature: Image cleanup`. A test belongs to one group.
 - **Shared tests for cases that differ only in values:** such cases are one parameterized test, such as Vitest's `it.each`, and each case's values fill in its Gherkin name, so every case still reads as its own sentence.
 
 For example, in bats:
 
 ```bash
-@test "given a new commit after v0.2.0 on main, when the pipeline runs, then the commit is tagged v0.2.1" {
+# GIVEN a new commit after v0.2.0 on main
+# WHEN the pipeline releases 0.2.1
+# AND pin.sh fails
+# THEN the run fails
+@test "given a new commit after v0.2.0 on main, when the pipeline releases 0.2.1 and pin.sh fails, then the run fails" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+  export FAKE_PIN_RESULT=1
 
   # Act
   run "$WEB/pipeline.sh"
 
   # Assert
-  run git -C "$WEB" tag --points-at HEAD
-  assert_output "v0.2.1"
+  assert_failure
 }
 ```
 

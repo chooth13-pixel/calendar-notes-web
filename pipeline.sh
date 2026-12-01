@@ -5,9 +5,9 @@
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
-#   Stage 3, build:           the web image and a security scan of it, on the main branch only.
-#                             A passing image gets the next version, and is pushed to the registry.
-#                             The version is then sent to calendar-notes-gitops as a test version, pinned with its registry fingerprint, with a line that says whether the registry already held the image. Only calendar-notes-web:build is kept on this machine.
+#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each, on the main branch only.
+#                             Passing images get the next version, and are pushed to the registry.
+#                             The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -118,18 +118,24 @@ commit_version() {
 
 ## Image
 
-# refuse_reused_version: fails when the registry already lists the version.
+# The two images this pipeline builds, each under its local name <name>:build: the web app, and the test image that holds its end-to-end tests, built from e2e.Dockerfile. Both get the same version, and each has its own repository in the registry under its name. calendar-notes-gitops runs the test image of the version it tests.
+readonly app_image="calendar-notes-web"
+readonly test_image="calendar-notes-web-e2e"
+
+# This app's name in calendar-notes-gitops, which pins the app's image as calendar-notes-<app>.
+readonly app_name="web"
+
+# refuse_reused_version: fails when the registry already lists the version for the image.
 # A version is never reused.
-# Use it as: refuse_reused_version "<version>"
+# Use it as: refuse_reused_version "<image name>" "<version>"
 refuse_reused_version() {
-  local version=$1
-  if curl -sf "http://$registry/v2/calendar-notes-web/tags/list" | grep -q "\"$version\""; then
-    echo "The registry already has version $version. A version is never reused."
-    return 1
-  fi
+  local name=$1 version=$2
+  curl -sf "http://$registry/v2/$name/tags/list" | grep -q "\"$version\"" || return 0
+  echo "The registry already has $name version $version. A version is never reused."
+  return 1
 }
 
-# push_or_untag: pushes an image, and removes its name again when the push fails, so only calendar-notes-web:build is left to remove.
+# push_or_untag: pushes an image, and removes its name again when the push fails, so only <name>:build is left to remove.
 # Use it as: push_or_untag "<image>"
 push_or_untag() {
   local image=$1
@@ -138,70 +144,81 @@ push_or_untag() {
   return 1
 }
 
-# push_image: gives the scanned image its versioned name and pushes it to the registry.
-# Use it as: push_image "<version>"
+# push_image: gives one scanned image its versioned name and pushes it to the registry.
+# Use it as: push_image "<image name>" "<version>"
 push_image() {
-  local version=$1
-  local image="$registry/calendar-notes-web:$version"
-  refuse_reused_version "$version" || return 1
-  docker tag calendar-notes-web:build "$image" && push_or_untag "$image"
+  local name=$1 version=$2
+  local image="$registry/$name:$version"
+  refuse_reused_version "$name" "$version" || return 1
+  docker tag "$name:build" "$image" && push_or_untag "$image"
 }
 
-# build_image_id: prints the local image ID of calendar-notes-web:build, or nothing when there is none.
+# build_image_id: prints the local image ID of <name>:build, or nothing when there is none.
+# Use it as: build_image_id "<image name>"
 build_image_id() {
-  docker image inspect --format '{{.Id}}' calendar-notes-web:build 2> /dev/null
+  local name=$1
+  docker image inspect --format '{{.Id}}' "$name:build" 2> /dev/null
 }
 
-# drop_failed_build: runs when the pipeline ends, once the image is built. When the run failed, it removes calendar-notes-web:build, so that name only ever stays for a build that was sent on. "$?" is the run's exit code, which is 0 only for a pass.
+# drop_failed_build: runs when the pipeline ends, once the images are being built. When the run failed, it removes both images' <name>:build, so those names only ever stay for builds that were sent on. "$?" is the run's exit code, which is 0 only for a pass.
 drop_failed_build() {
   local result=$?
-  [ "$result" -eq 0 ] || docker image rm calendar-notes-web:build > /dev/null 2>&1
+  [ "$result" -eq 0 ] || docker image rm "$app_image:build" "$test_image:build" > /dev/null 2>&1
 }
 
-# registry_fingerprint: asks the registry for the fingerprint of the pushed version, such as sha256:..., which the deploy side pins beside the version and the image line names. The registry is asked, not local Docker, because the cluster fetches by the registry's own fingerprint, and local Docker may remember an older one for the same image. It works the same whether the registry held the image before the push or not.
+# registry_fingerprint: asks the registry for the fingerprint of one image's pushed version, such as sha256:..., which the deploy side pins beside the version and the image lines name. The registry is asked, not local Docker, because the cluster fetches by the registry's own fingerprint, and local Docker may remember an older one for the same image. It works the same whether the registry held the image before the push or not.
 # The registry sends it in the "Docker-Content-Digest" header of the version's manifest. "tr" removes the carriage returns that end each header line.
-# Use it as: registry_fingerprint "<version>"
+# Use it as: registry_fingerprint "<image name>" "<version>"
 registry_fingerprint() {
-  local version=$1 fingerprint
-  fingerprint=$(curl -s -I -H "Accept: $image_types" "http://$registry/v2/calendar-notes-web/manifests/$version" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest:[[:space:]]*//p' | head -n 1)
+  local name=$1 version=$2 fingerprint
+  fingerprint=$(curl -s -I -H "Accept: $image_types" "http://$registry/v2/$name/manifests/$version" | tr -d '\r' | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest:[[:space:]]*//p' | head -n 1)
   [[ "$fingerprint" == sha256:* ]] && echo "$fingerprint" && return 0
-  echo "The registry gave no fingerprint for version $version." >&2
+  echo "The registry gave no fingerprint for $name version $version." >&2
   return 1
 }
 
 # The image types the registry may hold. Naming them lets the registry answer about an image of any of these types.
 readonly image_types="application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
 
-# registry_answer: asks the registry whether it holds a file of calendar-notes-web by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
-# Use it as: registry_answer "<blobs or manifests>" "<fingerprint>"
+# registry_answer: asks the registry whether it holds a file of one image by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
+# Use it as: registry_answer "<image name>" "<blobs or manifests>" "<fingerprint>"
 registry_answer() {
-  local kind=$1 id=$2
-  curl -s -o /dev/null -w '%{http_code}' -I -H "Accept: $image_types" "http://$registry/v2/calendar-notes-web/$kind/$id"
+  local name=$1 kind=$2 id=$3
+  curl -s -o /dev/null -w '%{http_code}' -I -H "Accept: $image_types" "http://$registry/v2/$name/$kind/$id"
 }
 
-# image_in_registry: prints "yes" when the registry already holds the built image, and "no" when it does not. Docker's build cache gives a commit that leaves the built web image unchanged, such as a change to the end-to-end tests only, or an exact undo of a web image change, the same image as an earlier version. The local image ID is the fingerprint of the image's settings file (a blob) or, with Docker's containerd image store, of the image itself (a manifest), so both are asked. It fails when the registry cannot answer. It must run before the push.
+# image_in_registry: prints "yes" when the registry already holds one built image, and "no" when it does not. Docker's build cache gives a commit that leaves a built image unchanged, such as a change to the end-to-end tests only for the web image, or a change to the app only for the test image, the same image as an earlier version. The local image ID is the fingerprint of the image's settings file (a blob) or, with Docker's containerd image store, of the image itself (a manifest), so both are asked. It fails when the registry cannot answer. It must run before the push.
+# Use it as: image_in_registry "<image name>"
 image_in_registry() {
-  local answers="$(registry_answer blobs "$(build_image_id)") $(registry_answer manifests "$(build_image_id)")"
+  local name=$1 answers
+  answers="$(registry_answer "$name" blobs "$(build_image_id "$name")") $(registry_answer "$name" manifests "$(build_image_id "$name")")"
   [[ "$answers" == *200* ]] && echo yes && return 0
   [ "$answers" = "404 404" ] && echo no && return 0
-  echo "The registry could not say whether it holds the image (answers: $answers)." >&2
+  echo "The registry could not say whether it holds $name (answers: $answers)." >&2
   return 1
 }
 
-# describe_image: prints the image line for the test version's commit, which calendar-notes-gitops's image cleanup reads. A new image gets its registry fingerprint, the same one that is pinned, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
-# Use it as: describe_image "<fingerprint>" "<yes or no: in the registry before the push>"
+# describe_image: prints one image line for the test version's commit, which calendar-notes-gitops's image cleanup reads. The label is "Web image" for the web image and "Web e2e image" for the test image. A new image gets its registry fingerprint, so a failed one can be removed by it. An image the registry already held is shared with an earlier version, so it says so, and image cleanup keeps it.
+# Use it as: describe_image "<label>" "<fingerprint>" "<yes or no: in the registry before the push>"
 describe_image() {
-  local fingerprint=$1 known=$2
-  [ "$known" = yes ] && echo "Image already in the registry" && return 0
-  echo "Image: $fingerprint"
+  local label=$1 fingerprint=$2 known=$3
+  [ "$known" = yes ] && echo "$label: Existing image reused (no cleanup needed)" && return 0
+  echo "$label: $fingerprint (for cleanup purpose)"
 }
 
-# tidy_local_images: keeps only calendar-notes-web:build on this machine. It removes the versioned name the push needed, and the previous build's image when this build made a new one. Docker refuses to remove an image that still has another name, such as one given by hand, so that one stays. Nothing here fails the run.
-# Use it as: tidy_local_images "<version>" "<previous image ID>"
-tidy_local_images() {
-  local version=$1 previous=$2
-  docker image rm "$registry/calendar-notes-web:$version" > /dev/null || echo "The local name $registry/calendar-notes-web:$version stays."
-  [ -z "$previous" ] || [ "$previous" = "$(build_image_id)" ] || docker image rm "$previous" > /dev/null 2>&1
+# untag_pushed_name: removes the versioned name the push needed, <registry>/<name>:<version>, from this machine. The image still has its <name>:build name, so Docker only untags it, and the image stays. Nothing here fails the run.
+# Use it as: untag_pushed_name "<image name>" "<version>"
+untag_pushed_name() {
+  local name=$1 version=$2
+  docker image rm "$registry/$name:$version" > /dev/null || echo "The local name $registry/$name:$version stays."
+  return 0
+}
+
+# remove_previous_image: removes the previous build of one image from this machine, when this build made a new one. The new build took the <name>:build name, so the previous one is left without a name. A build that came out the same is the same image, so nothing goes. Docker refuses to remove an image that still has another name, such as one given by hand, so that one stays. Nothing here fails the run.
+# Use it as: remove_previous_image "<image name>" "<previous image ID>"
+remove_previous_image() {
+  local name=$1 previous=$2
+  [ -z "$previous" ] || [ "$previous" = "$(build_image_id "$name")" ] || docker image rm "$previous" > /dev/null 2>&1
   return 0
 }
 
@@ -211,13 +228,13 @@ tidy_local_images() {
 # It is the folder next to this one, unless GITOPS_REPO names another.
 readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 
-# send_test_version: hands the version, its registry fingerprint and the image line to calendar-notes-gitops's pin-web.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline. Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
+# send_test_version: hands this app's name, the version, the web image's registry fingerprint and the image lines to calendar-notes-gitops's pin.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline. Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
 # The pipeline in calendar-notes-gitops runs inside the call, and its result does not change this one. A pin that can't be made leaves nothing behind there.
-# Use it as: send_test_version "<version>" "<image line>" "<fingerprint>"
+# Use it as: send_test_version "<version>" "<image lines>" "<fingerprint>"
 send_test_version() {
   local version=$1 note=$2 fingerprint=$3
-  "$gitops_repo/pin-web.sh" "$version" "$fingerprint" "$note" && return 0
-  echo "The test version was not sent. Image $version is in the registry, and a new test version needs a new commit."
+  "$gitops_repo/pin.sh" "$app_name" "$version" "$fingerprint" "$note" && return 0
+  echo "The test version was not sent. Version $version is in the registry, and a new test version needs a new commit."
   return 1
 }
 
@@ -267,81 +284,106 @@ unit_tests() {
   step "Unit tests with coverage" npm run --silent test
 }
 
-# image_steps: builds the image and scans it.
-# Once the image is built, a run that fails from then on removes it (see drop_failed_build).
-image_steps() {
-  # "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
-  step "Build the image" docker build --provenance=false -t calendar-notes-web:build .
-  trap drop_failed_build EXIT
-  # The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
-  # "--scanners vuln" looks only for known security problems, and "--exit-code" is what Trivy returns when it finds any.
-  # First pass: show the lower findings. It never stops the run.
-  step "Scan the image, lower findings" trivy image --scanners vuln --severity UNKNOWN,LOW,MEDIUM --exit-code 0 calendar-notes-web:build
-  # Second pass: a high or critical finding stops the run.
-  step "Scan the image, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 calendar-notes-web:build
+# scan_steps: scans one built image.
+# The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
+# "--scanners vuln" looks only for known security problems, and "--exit-code" is what Trivy returns when it finds any. The first pass shows the lower findings and never stops the run. The second stops it on a high or critical finding.
+# The test image is never deployed, so its second pass adds "--ignore-unfixed": it stops the run only on a high or critical finding that has a fix, since a fix that exists but wasn't applied is the one thing a rebuild can change. The web image's second pass stops on every high or critical finding.
+# Use it as: scan_steps "<label>" "<image name>" [--ignore-unfixed]
+scan_steps() {
+  local label=$1 name=$2 extra=${3:-}
+  step "Scan the $label, lower findings" trivy image --scanners vuln --severity UNKNOWN,LOW,MEDIUM --exit-code 0 "$name:build"
+  step "Scan the $label, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 ${extra:+"$extra"} "$name:build"
 }
 
-# finish_release: sends the test version, then keeps only calendar-notes-web:build on this machine.
-# Use it as: finish_release "<version>" "<previous image ID>" "<image line>" "<fingerprint>"
+# image_steps: builds the web image and the test image, and scans both.
+# Once the first image is built, a run that fails from then on removes both (see drop_failed_build).
+# "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
+image_steps() {
+  step "Build the image" docker build --provenance=false -t "$app_image:build" .
+  trap drop_failed_build EXIT
+  step "Build the test image" docker build --provenance=false -f e2e.Dockerfile -t "$test_image:build" .
+  scan_steps "image" "$app_image"
+  scan_steps "test image" "$test_image" --ignore-unfixed
+}
+
+# tidy_both: keeps only the latest build of each image on this machine, as <name>:build: it untags the push's versioned names and removes the previous builds.
+# Use it as: tidy_both "<version>" "<previous image ID>" "<previous test image ID>"
+tidy_both() {
+  local version=$1 previous=$2 previous_test=$3
+  untag_pushed_name "$app_image" "$version" && remove_previous_image "$app_image" "$previous"
+  untag_pushed_name "$test_image" "$version" && remove_previous_image "$test_image" "$previous_test"
+}
+
+# finish_release: shows the image lines, sends the test version, then keeps only the latest build of each image on this machine.
+# Use it as: finish_release "<version>" "<previous image ID>" "<previous test image ID>" "<image lines>" "<fingerprint>"
 finish_release() {
-  local version=$1 previous=$2 note=$3 fingerprint=$4
+  local version=$1 previous=$2 previous_test=$3 note=$4 fingerprint=$5
+  step_header "Describe the images" && echo "$note"
   # The test version goes after the tag, so one that fails still never lets the version be reused.
   step "Send the test version" send_test_version "$version" "$note" "$fingerprint"
-  step "Keep only the latest local image" tidy_local_images "$version" "$previous"
-  printf '\n%s\n' "Version $version is in the registry, and its test version is in calendar-notes-gitops."
+  step "Keep only the latest local images" tidy_both "$version" "$previous" "$previous_test"
+  printf '\n%s\n' "Version $version is in the registry, with its test image, and its test version is in calendar-notes-gitops."
 }
 
-# send_described: asks the registry for the version's fingerprint, works out the image line from it, shows both, then finishes the release.
-# Both are captured, not stored globally, so a failure is checked here (see versioned_release).
-# Use it as: send_described "<version>" "<previous image ID>" "<yes or no: in the registry before the push>"
+# fetch_fingerprint: asks the registry for one image's fingerprint, shows it, and prints only the fingerprint. What it shows goes to stderr (">&2"), so a caller that captures the output gets just the fingerprint.
+# Use it as: fetch_fingerprint "<image name>" "<version>"
+fetch_fingerprint() {
+  local name=$1 version=$2 fingerprint
+  step_header "Ask the registry for the fingerprint of $name" >&2
+  fingerprint=$(registry_fingerprint "$name" "$version") || return 1
+  echo "Fingerprint: $fingerprint" >&2
+  echo "$fingerprint"
+}
+
+# send_described: asks the registry for both images' fingerprints, works out the image lines from them, then finishes the release.
+# They are captured, not stored globally, so a failure is checked here (see versioned_release).
+# Use it as: send_described "<version>" "<previous image ID>" "<previous test image ID>" "<image known: yes or no>" "<test image known: yes or no>"
 send_described() {
-  local version=$1 previous=$2 known=$3 note fingerprint
-  step_header "Ask the registry for the fingerprint"
-  fingerprint=$(registry_fingerprint "$version") || fail_run "Ask the registry for the fingerprint"
-  echo "Fingerprint: $fingerprint"
-  step_header "Describe the image"
-  note=$(describe_image "$fingerprint" "$known")
-  echo "$note"
-  finish_release "$version" "$previous" "$note" "$fingerprint"
+  local version=$1 previous=$2 previous_test=$3 known=$4 known_test=$5 fingerprint test_fingerprint
+  fingerprint=$(fetch_fingerprint "$app_image" "$version") || fail_run "Ask the registry for the fingerprint of $app_image"
+  test_fingerprint=$(fetch_fingerprint "$test_image" "$version") || fail_run "Ask the registry for the fingerprint of $test_image"
+  finish_release "$version" "$previous" "$previous_test" "$(describe_image "Web image" "$fingerprint" "$known")"$'\n'"$(describe_image "Web e2e image" "$test_fingerprint" "$known_test")" "$fingerprint"
 }
 
-# release_steps: pushes the scanned image, tags the commit, then describes the image and sends the test version.
-# Use it as: release_steps "<version>" "<previous image ID>" "<yes or no: in the registry before the push>"
+# release_steps: pushes both scanned images, tags the commit, then describes the images and sends the test version.
+# Use it as: release_steps "<version>" "<previous image ID>" "<previous test image ID>" "<image known: yes or no>" "<test image known: yes or no>"
 release_steps() {
-  local version=$1 previous=$2 known=$3
+  local version=$1 previous=$2 previous_test=$3 known=$4 known_test=$5
   # push is still needed even if identical previous image exists in the registry because pull will need it's version tag
-  step "Push the image" push_image "$version"
+  step "Push the image" push_image "$app_image" "$version"
+  step "Push the test image" push_image "$test_image" "$version"
   step "Tag the commit" git tag "v$version"
-  send_described "$version" "$previous" "$known"
+  send_described "$version" "$previous" "$previous_test" "$known" "$known_test"
 }
 
-# checked_release: asks the registry whether it already holds the image, then releases it.
-# The answer is captured before the push, because after the push the registry always holds it.
-# Use it as: checked_release "<version>" "<previous image ID>"
+# checked_release: asks the registry whether it already holds each image, then releases them.
+# The answers are captured before the push, because after the push the registry always holds them.
+# Use it as: checked_release "<version>" "<previous image ID>" "<previous test image ID>"
 checked_release() {
-  local version=$1 previous=$2 known
-  step_header "Check whether the registry has the image"
-  known=$(image_in_registry) || fail_run "Check whether the registry has the image"
-  echo "Already in the registry: $known"
-  release_steps "$version" "$previous" "$known"
+  local version=$1 previous=$2 previous_test=$3 known known_test
+  step_header "Check whether the registry has the images"
+  { known=$(image_in_registry "$app_image") && known_test=$(image_in_registry "$test_image"); } || fail_run "Check whether the registry has the images"
+  echo "Already in the registry: image $known, test image $known_test"
+  release_steps "$version" "$previous" "$previous_test" "$known" "$known_test"
 }
 
-# versioned_release: works out the version, then releases the image.
-# Use it as: versioned_release "<previous image ID>"
+# versioned_release: works out the version, then releases the images.
+# Use it as: versioned_release "<previous image ID>" "<previous test image ID>"
 versioned_release() {
-  local previous=$1 version
+  local previous=$1 previous_test=$2 version
   step_header "Work out the version"
   # The version is captured, not stored globally. "$(...)" runs in a separate copy of the shell, where "exit" would end only that copy, so a failure is checked here instead.
   version=$(next_version) || fail_run "Work out the version"
-  checked_release "$version" "$previous"
+  checked_release "$version" "$previous" "$previous_test"
 }
 
-# build_stage: notes the build before, so it can be removed once a new image is sent, builds and scans the new one, then releases it.
+# build_stage: notes the builds before, so they can be removed once new images are sent, builds and scans the new ones, then releases them.
 build_stage() {
-  local previous
-  previous=$(build_image_id)
+  local previous previous_test
+  previous=$(build_image_id "$app_image")
+  previous_test=$(build_image_id "$test_image")
   image_steps
-  versioned_release "$previous"
+  versioned_release "$previous" "$previous_test"
 }
 
 ######################
@@ -376,5 +418,7 @@ main() {
 
 # The run starts only when this file is run, not when the script tests load it with "source" to test its functions one at a time.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  # "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits on its own, such as Trivy or Docker, could let the run carry on. drop_failed_build still runs once the images are being built, because the run ends through EXIT.
+  trap 'exit 130' INT
   main
 fi

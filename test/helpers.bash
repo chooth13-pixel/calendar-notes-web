@@ -30,13 +30,13 @@ make_web_repo() {
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
 
-# make_gitops_repo: makes a throwaway gitops folder whose pin-web.sh is a mock: it records its call in the log, and passes, or fails when FAKE_PIN_RESULT is not 0.
+# make_gitops_repo: makes a throwaway gitops folder whose pin.sh is a mock: it records its call in the log, and passes, or fails when FAKE_PIN_RESULT is not 0.
 # Use it as: make_gitops_repo "<folder>"
 make_gitops_repo() {
   local dir=$1
   mkdir "$dir"
-  printf '#!/usr/bin/env bash\necho "pin-web.sh $*" >> "$FAKE_LOG"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/pin-web.sh"
-  chmod +x "$dir/pin-web.sh"
+  printf '#!/usr/bin/env bash\necho "pin.sh $*" >> "$FAKE_LOG"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/pin.sh"
+  chmod +x "$dir/pin.sh"
 }
 
 # set_up_repos: makes both throwaway repos side by side, and points the pipeline at the gitops one.
