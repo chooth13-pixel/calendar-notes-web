@@ -1,10 +1,33 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHAPE_VERSION } from './event-store';
 import { IndexedDbEventStore } from './indexeddb-event-store';
+import { SHAPE_STEPS } from './shape-upgrades';
 
 const machineZone = process.env.TZ;
+
+const shape1Event = {
+  id: 'shape-1-event',
+  title: 'Dentist',
+  date: '2026-11-03',
+  createdAt: '2026-11-01T09:00:00.000Z',
+  updatedAt: '2026-11-01T09:00:00.000Z',
+};
+
+// Written straight into a version-1 database, as the app saved it before shape 2, without the store's own code.
+async function saveShape1Events(events: object[]): Promise<void> {
+  const db = await openDB('calendar-notes', 1, {
+    upgrade: (db) => {
+      db.createObjectStore('events', { keyPath: 'id' });
+    },
+  });
+  for (const event of events) {
+    await db.put('events', event);
+  }
+  db.close();
+}
 
 // Checks the move took effect, so a test can't quietly run in the machine's own zone.
 function moveToZone(zone: string): void {
@@ -20,6 +43,7 @@ describe('IndexedDbEventStore', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     if (machineZone === undefined) {
       delete process.env.TZ;
     } else {
@@ -207,5 +231,96 @@ describe('IndexedDbEventStore', () => {
     expect(await indexedDB.databases()).toEqual([
       { name: 'calendar-notes', version: SHAPE_VERSION },
     ]);
+  });
+
+  it(`GIVEN events saved in shape 1
+    WHEN the store is opened
+    THEN each event is upgraded to the current shape
+    AND keeps its other fields`, async () => {
+    // Arrange
+    await saveShape1Events([shape1Event]);
+
+    // Act
+    const store = await IndexedDbEventStore.open();
+
+    // Assert
+    expect(await store.list()).toEqual([{ ...shape1Event, isHoliday: false }]);
+  });
+
+  it(`GIVEN empty browser storage
+    WHEN an event is added without saying whether it is a holiday
+    THEN it is saved as not a holiday`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+
+    // Act
+    const saved = await store.add({ title: 'Dentist', date: '2026-11-03' });
+
+    // Assert
+    expect(await store.get(saved.id)).toMatchObject({ isHoliday: false });
+  });
+
+  it(`GIVEN an event saved in the current shape as a holiday
+    WHEN the app is reopened
+    THEN the event is left as it is`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+    const saved = await store.add({
+      title: 'New Year',
+      date: '2027-01-01',
+      isHoliday: true,
+    });
+
+    // Act
+    const reopened = await IndexedDbEventStore.open();
+
+    // Assert
+    expect(await reopened.list()).toEqual([saved]);
+  });
+
+  it(`GIVEN events saved in shape 1
+    WHEN the store is opened at shape 3
+    THEN the 1-to-2 step runs
+    AND then the 2-to-3 step runs`, async () => {
+    // Arrange
+    await saveShape1Events([shape1Event]);
+    const steps = new Map(SHAPE_STEPS).set(2, (event) => ({
+      ...event,
+      category: 'personal',
+    }));
+
+    // Act
+    const store = await IndexedDbEventStore.open({ version: 3, steps });
+
+    // Assert
+    expect(await store.list()).toEqual([
+      { ...shape1Event, isHoliday: false, category: 'personal' },
+    ]);
+    expect(await indexedDB.databases()).toEqual([
+      { name: 'calendar-notes', version: 3 },
+    ]);
+  });
+
+  it(`GIVEN events saved in shape 1
+    WHEN the store is opened at shape 3
+    AND the 2-to-3 step fails
+    THEN opening fails
+    AND the database stays at shape 1 with its events unchanged`, async () => {
+    // Arrange
+    await saveShape1Events([shape1Event]);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const steps = new Map(SHAPE_STEPS).set(2, () => {
+      throw new Error('Step failed');
+    });
+
+    // Act
+    const opening = IndexedDbEventStore.open({ version: 3, steps });
+
+    // Assert
+    await expect(opening).rejects.toThrow();
+    const db = await openDB('calendar-notes');
+    expect(db.version).toBe(1);
+    expect(await db.getAll('events')).toEqual([shape1Event]);
+    db.close();
   });
 });

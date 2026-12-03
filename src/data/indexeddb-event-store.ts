@@ -1,10 +1,11 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { IDBPTransaction, openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import {
   SHAPE_VERSION,
   type CalendarEvent,
   type EventStore,
   type NewEvent,
 } from './event-store';
+import { SHAPE_STEPS, upgradeEvent } from './shape-upgrades';
 
 interface CalendarDb extends DBSchema {
   events: { key: string; value: CalendarEvent };
@@ -15,13 +16,37 @@ const DB_NAME = 'calendar-notes';
 export class IndexedDbEventStore implements EventStore {
   private constructor(private readonly db: IDBPDatabase<CalendarDb>) {}
 
-  static async open() {
-    const db = await openDB<CalendarDb>(DB_NAME, SHAPE_VERSION, {
-      upgrade: (db) => {
-        db.createObjectStore('events', { keyPath: 'id' });
+  static async open({ version = SHAPE_VERSION, steps = SHAPE_STEPS } = {}) {
+    const db = await openDB<CalendarDb>(DB_NAME, version, {
+      upgrade: async (db, oldVersion, _newVersion, tx) => {
+        if (oldVersion === 0) {
+          db.createObjectStore('events', { keyPath: 'id' });
+          return;
+        }
+        await upgradeAllEvents(tx, oldVersion);
       },
     });
     return new IndexedDbEventStore(db);
+
+    async function upgradeAllEvents(
+      tx: IDBPTransaction<CalendarDb, 'events'[], 'versionchange'>,
+      oldVersion: number,
+    ) {
+      try {
+        let cursor = await tx.objectStore('events').openCursor();
+        while (cursor) {
+          await cursor.update(
+            upgradeEvent(cursor.value, oldVersion, version, steps),
+          );
+          cursor = await cursor.continue();
+        }
+      } catch (error) {
+        console.error(error);
+        // openDB already rejects with the abort, so the transaction's own done promise is not needed.
+        tx.done.catch(() => undefined);
+        tx.abort();
+      }
+    }
   }
 
   async add(event: NewEvent): Promise<CalendarEvent> {
@@ -29,6 +54,7 @@ export class IndexedDbEventStore implements EventStore {
     const saved: CalendarEvent = {
       ...event,
       id: crypto.randomUUID(),
+      isHoliday: event.isHoliday ?? false,
       createdAt: date,
       updatedAt: date,
     };

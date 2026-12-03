@@ -66,6 +66,7 @@ The app keeps its events in the browser, in IndexedDB, through the [idb](https:/
 | `event-store.ts` | The event's type, `CalendarEvent`, its shape version, `SHAPE_VERSION` (see Shape version below), and `EventStore`, the interface the rest of the app uses: `add`, `get`, `list`, `update` and `delete`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place |
 | `open-event-store.ts` | `openEventStore()`, the one place that picks and opens the store. It gives back an `EventStore`, today the IndexedDB one |
 | `indexeddb-event-store.ts` | `IndexedDbEventStore`, which keeps events in the database `calendar-notes`, at the shape version, in one object store, `events`, keyed by `id`. `IndexedDbEventStore.open()` is the only way to make one, so every store has an open database |
+| `shape-upgrades.ts` | `SHAPE_STEPS`, one step per shape change, and `upgradeEvent()`, which brings an event from an older shape up to the current one. It knows nothing of IndexedDB, so import can use it on a file's events too (see Shape version below) |
 | `persistent-storage.ts` | `requestPersistentStorage()`, which asks the browser to keep the app's storage when disk space runs low (see Persistent storage below) |
 
 An event has these fields:
@@ -76,6 +77,7 @@ An event has these fields:
 | `title` | Required |
 | `date` | A calendar day as text, such as `2026-11-03`. It is never turned into a moment in time, so it stays the same day in every time zone |
 | `notes`, `color` | Optional |
+| `isHoliday` | Required, `true` or `false`. `add` saves `false` when it's left out |
 | `createdAt`, `updatedAt` | Set by the store, as UTC text, such as `2026-12-03T09:30:00.000Z` |
 
 - `update(id, changes)` merges in only the given fields and moves `updatedAt` on. It reads and writes in one transaction, so another tab can't change or delete the event in between. For an id with no event, it fails with `Event not found`.
@@ -83,9 +85,26 @@ An event has these fields:
 - The unit tests run against [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB), with a fresh database per test. The time zone tests save in one zone and read in another, by setting `process.env.TZ` during the test, which Node applies at once.
 
 ### Shape version
-An event's shape is its set of fields. `SHAPE_VERSION` in `event-store.ts` says which shape the app uses: a whole number, starting at 1, that goes up by one each time the stored shape changes. The IndexedDB database's own version is the shape version, so the browser's stored data always records the shape it was saved in. When the app opens a database that is new or at a lower version, IndexedDB runs the store's upgrade step in `IndexedDbEventStore.open()`. Today the only shape is 1, so the step only creates the `events` store.
+An event's shape is its set of fields. `SHAPE_VERSION` in `event-store.ts` says which shape the app uses: a whole number, starting at 1, that goes up by one each time the stored shape changes. The IndexedDB database's own version is the shape version, so the browser's stored data always records the shape it was saved in. When the app opens a database that is new or at a lower version, IndexedDB runs the store's upgrade step in `IndexedDbEventStore.open()`:
 
-A shape change also bumps the app's version by hand: the minor number if old data still fits, the major number if it doesn't.
+- A new database gets its `events` store.
+- An older one has every stored event passed through `upgradeEvent()`, one step per version, in order.
+- If any step fails, the whole upgrade is cancelled: the database keeps its old version and events, the error is logged, and `open()` fails.
+
+| Shape | Change | Step from the shape before |
+|---|---|---|
+| 1 | The first shape | None |
+| 2 | Adds `isHoliday` | Sets `isHoliday` to `false` |
+
+A shape change takes these steps:
+
+1. Change `CalendarEvent` and raise `SHAPE_VERSION` by one.
+2. Add a step to `SHAPE_STEPS`, keyed by the version it starts from, and a row to the table above.
+3. Add a test that saves events in the shape before and opens the store.
+4. Bump the app's version by hand in `package.json`: the minor number if old data still fits, the major number if it doesn't.
+5. Update the shared event shape in the plan's `schemas/event.md`.
+
+`open()` also takes a version and steps of its own, for tests only, such as a made-up step to check several versions in a row.
 
 ### Persistent storage
 By default a browser may clear a site's storage, IndexedDB included, when disk space runs low. At start-up the app asks the browser to make its storage persistent, so only the user can clear it. The page doesn't wait for the answer, because some browsers, such as Firefox, ask the user first.
