@@ -7,6 +7,9 @@ The React app, served by nginx. It owns the seed data.
 - [npm scripts](#npm-scripts)
   - [Allow list](#allow-list)
 - [Data layer](#data-layer)
+  - [Shape version](#shape-version)
+  - [Persistent storage](#persistent-storage)
+  - [Seed data](#seed-data)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
   - [Starting on a test branch](#starting-on-a-test-branch)
@@ -112,6 +115,18 @@ By default a browser may clear a site's storage, IndexedDB included, when disk s
 - If the storage is already persistent, the app doesn't ask again.
 - The browser may say no. Chrome and Edge decide on their own, for example from whether the site is bookmarked or installed.
 - The answer shows once in the browser console: `Storage: persistent`, `Storage: best-effort` (the browser said no or failed) or `Storage: unsupported` (the browser can't do it). The app works the same in all three cases.
+
+### Seed data
+The dev server (`npm run dev`) shows a small panel at the bottom of the page, with a count of stored events and a **Reset to samples** button. The button removes every stored event, then saves a sample set dated in the current month: a holiday, events with colours, and a day with more than 3 events, so a month view can show its overflow. The code is in `src/dev/`:
+
+| File | What it holds |
+|---|---|
+| `sample-events.ts` | `sampleEvents(today)`, the sample set for the month of `today` |
+| `reset-to-samples.ts` | `resetToSamples(store, today)`, which clears the store and saves the samples |
+| `SeedPanel.tsx` | The panel, given the store to show and reset |
+| `mount-seed-panel.tsx` | Opens the store and shows the panel in its own root, outside the app |
+
+`main.tsx` loads the panel only when `import.meta.env.DEV` is true. A real build (`npm run build`) replaces that with `false` and drops the seed code altogether, so the deployed app has no seed controls; an end-to-end test checks that on every run.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see Starting on a test branch). It can also be run by hand from the root of this repo, on a test branch:

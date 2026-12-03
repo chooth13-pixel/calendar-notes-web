@@ -23,4 +23,5 @@ export interface EventStore {
   list(): Promise<CalendarEvent[]>;
   update(id: string, changes: Partial<NewEvent>): Promise<CalendarEvent>;
   delete(id: string): Promise<void>;
+  clear(): Promise<void>;
 }

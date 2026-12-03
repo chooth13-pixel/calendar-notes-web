@@ -323,4 +323,19 @@ describe('IndexedDbEventStore', () => {
     expect(await db.getAll('events')).toEqual([shape1Event]);
     db.close();
   });
+
+  it(`GIVEN a store with saved events
+    WHEN it is cleared
+    THEN it holds no events`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+    await store.add({ title: 'Dentist', date: '2026-11-03' });
+    await store.add({ title: 'Gym', date: '2026-11-04' });
+
+    // Act
+    await store.clear();
+
+    // Assert
+    expect(await store.list()).toEqual([]);
+  });
 });

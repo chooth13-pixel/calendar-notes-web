@@ -88,4 +88,8 @@ export class IndexedDbEventStore implements EventStore {
   async delete(id: string): Promise<void> {
     await this.db.delete('events', id);
   }
+
+  async clear(): Promise<void> {
+    await this.db.clear('events');
+  }
 }

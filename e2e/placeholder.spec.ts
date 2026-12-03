@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('given the running web app, when the front page is opened, then the placeholder page loads', async ({
-  page,
-}) => {
+test(`GIVEN the running web app
+  WHEN the front page is opened
+  THEN the placeholder page loads`, async ({ page }) => {
   // Arrange: the web app runs at BASE_URL.
 
   // Act

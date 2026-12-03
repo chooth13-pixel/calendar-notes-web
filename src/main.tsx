@@ -12,6 +12,12 @@ requestPersistentStorage().then((storage) => {
   console.info(`Storage: ${storage}`);
 });
 
+if (import.meta.env.DEV) {
+  void import('./dev/mount-seed-panel').then(({ mountSeedPanel }) =>
+    mountSeedPanel(),
+  );
+}
+
 createRoot(root).render(
   <StrictMode>
     <App />
