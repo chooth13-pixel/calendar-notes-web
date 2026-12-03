@@ -10,7 +10,9 @@ function vulnerability(id, severity) {
 }
 
 describe('vulnerabilityId', () => {
-  it('given an advisory link, when its ID is read, then it is the end of the link', () => {
+  it(`GIVEN an advisory link
+    WHEN its ID is read
+    THEN it is the end of the link`, () => {
     // Arrange
     const link = 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc';
 
@@ -23,7 +25,9 @@ describe('vulnerabilityId', () => {
 });
 
 describe('listVulnerabilities', () => {
-  it('given a report where other packages pull a vulnerable one in, when it is read, then each vulnerability is listed once', () => {
+  it(`GIVEN a report where other packages pull a vulnerable one in
+    WHEN it is read
+    THEN each vulnerability is listed once`, () => {
     // Arrange
     const advisory = {
       url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
@@ -46,7 +50,9 @@ describe('listVulnerabilities', () => {
     expect(found).toEqual([vulnerability('GHSA-aaaa-bbbb-cccc', 'high')]);
   });
 
-  it('given a clean report, when it is read, then it lists nothing', () => {
+  it(`GIVEN a clean report
+    WHEN it is read
+    THEN it lists nothing`, () => {
     // Arrange
     const report = { vulnerabilities: {} };
 
@@ -74,7 +80,9 @@ describe('judge', () => {
     },
     { when: 'after', today: '2026-12-19', expected: 'blocks', then: 'blocks' },
   ])(
-    'given a high vulnerability on the allow list, when it is judged $when its end date, then it $then',
+    `GIVEN a high vulnerability on the allow list
+      WHEN it is judged $when its end date
+      THEN it $then`,
     ({ today, expected }) => {
       // Arrange
       const found = vulnerability('GHSA-aaaa-bbbb-cccc', 'high');
@@ -88,7 +96,9 @@ describe('judge', () => {
   );
 
   it.each(['high', 'critical'])(
-    'given a %s vulnerability not on the allow list, when it is judged, then it blocks',
+    `GIVEN a %s vulnerability not on the allow list
+      WHEN it is judged
+      THEN it blocks`,
     (severity) => {
       // Arrange
       const found = vulnerability('GHSA-dddd-eeee-ffff', severity);
@@ -102,7 +112,9 @@ describe('judge', () => {
   );
 
   it.each(['moderate', 'low'])(
-    'given a %s vulnerability, when it is judged, then it is only shown',
+    `GIVEN a %s vulnerability
+      WHEN it is judged
+      THEN it is only shown`,
     (severity) => {
       // Arrange
       const found = vulnerability('GHSA-dddd-eeee-ffff', severity);

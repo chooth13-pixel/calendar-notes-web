@@ -15,10 +15,11 @@ Every test in this repo follows these conventions: the unit tests (Vitest), the 
 - **Values set in the test:** shared setup, such as bats' `setup`, builds only the common ground, such as the mock tools and throwaway repos. Each test sets the values it depends on in its own `Arrange`, with shared helper functions such as `set_package_version 0.2.0` or `stub_registry_answer 200`, even when they match the setup's defaults.
 - **Grouped by function:** unit tests are grouped by the function under test, under a heading named after it, such as `describe('judge', …)` in Vitest.
 - **One act per test:** a test checks one action. Two actions to check are two tests.
-- **Gherkin names:** a test's name reads "given <starting state>, when <action>, then <expected result>", in plain words, as one sentence. The starting state is only what holds before the action. Something that happens during the action, such as the end-to-end tests failing or a tool failing, joins the action with "and": "when the pipeline runs and the end-to-end tests fail". Several expected results are joined with "and" too.
+- **Gherkin names:** in bats and Playwright, a test's name reads "given <starting state>, when <action>, then <expected result>", in plain words, as one sentence. The starting state is only what holds before the action. Something that happens during the action, such as the end-to-end tests failing or a tool failing, joins the action with "and": "when the pipeline runs and the end-to-end tests fail". Several expected results are joined with "and" too.
+- **Gherkin names (Vitest):** a test's name is a template string with one part per line, in the same words: a `GIVEN` line, a `WHEN` line and a `THEN` line. It starts right after the opening backtick and ends right after the `THEN` part, with the `WHEN` and `THEN` lines indented one level deeper than the line the name starts on, so a report shows the `GIVEN` part next to the test's path. Parts joined with "and" stay on their line.
 - **Gherkin comment (bats):** above each `@test`, a comment gives the same name with one part per line: `# GIVEN`, `# WHEN` and `# THEN`, each followed by an `# AND` line for every extra part joined with "and" in the name. The comment and the name always say the same thing, so a change to one is made to both.
 - **Grouped by feature (bats):** tests are grouped by the feature they check, each group opened by a `# Feature: <name>` comment and a blank line, such as `# Feature: Image cleanup`. A test belongs to one group.
-- **Shared tests for cases that differ only in values:** such cases are one parameterized test, such as Vitest's `it.each`, and each case's values fill in its Gherkin name, so every case still reads as its own sentence.
+- **Shared tests for cases that differ only in values:** such cases are one parameterized test, such as Vitest's `it.each`, and each case's values fill in its Gherkin name, so every case still reads as its own name.
 
 For example, in bats:
 
@@ -45,15 +46,18 @@ For example, in bats:
 
 And in Vitest:
 
-```js
-it('given a clean report, when it is read, then it lists nothing', () => {
+```ts
+it(`GIVEN a saved event
+  WHEN it is read back
+  THEN it is the same event`, async () => {
   // Arrange
-  const report = { vulnerabilities: {} };
+  const store = await IndexedDbEventStore.open();
+  const saved = await store.add({ title: 'Dentist', date: '2026-11-03' });
 
   // Act
-  const found = listVulnerabilities(report);
+  const byId = await store.get(saved.id);
 
   // Assert
-  expect(found).toEqual([]);
+  expect(byId).toEqual(saved);
 });
 ```

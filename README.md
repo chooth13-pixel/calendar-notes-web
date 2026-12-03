@@ -6,6 +6,7 @@ The React app, served by nginx. It owns the seed data.
 - [Getting started](#getting-started)
 - [npm scripts](#npm-scripts)
   - [Allow list](#allow-list)
+- [Data layer](#data-layer)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
   - [Starting on main](#starting-on-main)
@@ -55,6 +56,29 @@ Sometimes a high or critical advisory has no fixed version yet. After its risk t
 | `until` | The last day the skip counts, as `YYYY-MM-DD`. After it, the advisory stops the run again until it is reviewed |
 
 Every other high or critical advisory still stops the run. An entry for an advisory that no longer shows up is ignored, so remove it once the fixed version is in.
+
+## Data layer
+The app keeps its events in the browser, in IndexedDB, through the [idb](https://github.com/jakearchibald/idb) library. The code is in `src/data/`:
+
+| File | What it holds |
+|---|---|
+| `event-store.ts` | The event's type, `CalendarEvent`, and `EventStore`, the interface the rest of the app uses: `add`, `get`, `list`, `update` and `delete`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place |
+| `open-event-store.ts` | `openEventStore()`, the one place that picks and opens the store. It gives back an `EventStore`, today the IndexedDB one |
+| `indexeddb-event-store.ts` | `IndexedDbEventStore`, which keeps events in the database `calendar-notes` (version 1), in one object store, `events`, keyed by `id`. `IndexedDbEventStore.open()` is the only way to make one, so every store has an open database |
+
+An event has these fields:
+
+| Field | What it holds |
+|---|---|
+| `id` | Made by the store with `crypto.randomUUID()`, which browsers offer only on HTTPS or `localhost` pages |
+| `title` | Required |
+| `date` | A calendar day as text, such as `2026-11-03`. It is never turned into a moment in time, so it stays the same day in every time zone |
+| `notes`, `color` | Optional |
+| `createdAt`, `updatedAt` | Set by the store, as UTC text, such as `2026-12-03T09:30:00.000Z` |
+
+- `update(id, changes)` merges in only the given fields and moves `updatedAt` on. It reads and writes in one transaction, so another tab can't change or delete the event in between. For an id with no event, it fails with `Event not found`.
+- `delete(id)` succeeds even when no event has that id.
+- The unit tests run against [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB), with a fresh database per test. The time zone tests save in one zone and read in another, by setting `process.env.TZ` during the test, which Node applies at once.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. Run it by hand from the root of this repo:

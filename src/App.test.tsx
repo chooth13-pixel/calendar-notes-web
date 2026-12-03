@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import App from './App';
 
 describe('App', () => {
-  it('given the app, when it is shown, then it has the placeholder heading', () => {
+  it(`GIVEN the app
+    WHEN it is shown
+    THEN it has the placeholder heading`, () => {
     // Arrange: nothing to set up.
 
     // Act
