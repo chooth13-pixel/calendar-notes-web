@@ -31,7 +31,7 @@ make_web_repo() {
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
 
-# make_gitops_repo: makes a throwaway gitops folder whose pin.sh is a mock: it records its call in the log, and passes, or fails when FAKE_PIN_RESULT is not 0.
+# make_gitops_repo: makes a throwaway gitops folder whose pin.sh is a mock: it records its call in the log, and ends with FAKE_PIN_RESULT, or 0 when it is not set.
 # Use it as: make_gitops_repo "<folder>"
 make_gitops_repo() {
   local dir=$1
@@ -40,7 +40,7 @@ make_gitops_repo() {
   chmod +x "$dir/scripts/pin.sh"
 }
 
-# set_up_repos: makes both throwaway repos side by side, and points the pipeline at the gitops one.
+# set_up_repos: makes both throwaway repos side by side and points the pipeline at the gitops one.
 set_up_repos() {
   isolate_git
   export WEB="$BATS_TEST_TMPDIR/web" GITOPS_REPO="$BATS_TEST_TMPDIR/gitops"
@@ -87,4 +87,33 @@ stub_registry_versions() {
 stub_registry_fingerprint() {
   local fingerprint=$1
   export FAKE_REGISTRY_FINGERPRINT="$fingerprint"
+}
+
+# set_branch: makes a branch from the current commit of the throwaway web repo, with one commit that adds a file, and leaves the repo on it.
+# Use it as: set_branch "<branch>"
+set_branch() {
+  local name=$1
+  git -C "$WEB" switch --quiet -c "$name"
+  echo "change" > "$WEB/change.txt"
+  git -C "$WEB" add change.txt && git -C "$WEB" commit --quiet --message "Change on $name"
+}
+
+# tag_current_commit: tags the current commit of the throwaway web repo with the version, as the pipeline does, as if an earlier run tagged it and then failed.
+# Use it as: tag_current_commit "<version>"
+tag_current_commit() {
+  local version=$1
+  git -C "$WEB" tag -a "v$version" -m "Version $version"
+}
+
+# move_main_past_branch: commits on main after the current branch began, then switches back to that branch, so main has moved since it began.
+move_main_past_branch() {
+  local name
+  name=$(git -C "$WEB" branch --show-current)
+  git -C "$WEB" switch --quiet main && git -C "$WEB" commit --quiet --allow-empty --message "Later change on main"
+  git -C "$WEB" switch --quiet "$name"
+}
+
+# add_uncommitted_file: leaves a file in the throwaway web repo that is not committed.
+add_uncommitted_file() {
+  echo "draft" > "$WEB/draft.txt"
 }

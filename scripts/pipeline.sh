@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 #
 # The calendar-notes-web pipeline. Stages run fastest first, and a failing stage stops the run.
+# It runs only on a test branch, and main moves forward only when a run passes, so main holds only changes whose run passed.
 #
+#   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, and the commit has no version yet.
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
-#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each, on the main branch only.
-#                             Passing images get the next version, and are pushed to the registry.
+#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each.
+#                             Passing images get the next version, are pushed to the registry, and the commit is tagged with the version.
 #                             The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
+#   Move main:                main moves forward to the tested commit, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -53,12 +56,13 @@ step() {
 # run_stage: runs one stage, then prints its result and time.
 # The stage's name and start time are local, so they end with the stage.
 # "printf '\n%s\n'" prints an empty line, then the text.
-# Use it as: run_stage "<name>" <stage function>
+# Any arguments after the stage function go to it.
+# Use it as: run_stage "<name>" <stage function> <arguments>
 run_stage() {
   local current_stage=$1 stage_function=$2
   local stage_start=$SECONDS
   printf '\n%s\n' "=== $current_stage"
-  "$stage_function"
+  "$stage_function" "${@:3}"
   printf '\n%s\n' "PASSED: $current_stage ($((SECONDS - stage_start))s)"
 }
 
@@ -228,40 +232,91 @@ remove_previous_image() {
 # It is the folder next to this one, unless GITOPS_REPO names another.
 readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 
+# A file whose presence means the test version was pinned but calendar-notes-gitops's pipeline is blocked. It lives in the system's temp folder, named after this run, so it lasts only as long as the run.
+readonly blocked_mark="${TMPDIR:-/tmp}/calendar-notes-web-blocked-$"
+
+# mark_blocked: notes that the test version was pinned but calendar-notes-gitops's pipeline is blocked, for check_not_blocked at the end of the run.
+# Use it as: mark_blocked "<version>"
+mark_blocked() {
+  local version=$1
+  echo "WARNING: test version $version is pinned in calendar-notes-gitops, but its pipeline is blocked (see above)."
+  : > "$blocked_mark"
+}
+
 # send_test_version: hands this app's name, the version, the web image's registry fingerprint and the image lines to calendar-notes-gitops's pin.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline. Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
 # The pipeline in calendar-notes-gitops runs inside the call, and its result does not change this one. A pin that can't be made leaves nothing behind there.
 # Use it as: send_test_version "<version>" "<image lines>" "<fingerprint>"
+# pin.sh ends with 2 when the test version is pinned but its calendar-notes-gitops pipeline is blocked, such as when that folder has uncommitted changes: the hand-off is made, so this run goes on and moves main, then ends with a failure (see check_not_blocked), so the waiting run is not missed.
 send_test_version() {
   local version=$1 note=$2 fingerprint=$3
   "$gitops_repo/scripts/pin.sh" "$app_name" "$version" "$fingerprint" "$note" && return 0
+  [ $? -eq 2 ] && mark_blocked "$version" && return 0
   echo "The test version was not sent. Version $version is in the registry, and a new test version needs a new commit."
   return 1
 }
 
-## Stage 3 decision
+## Branch check
 
-# commit_skip_reason: prints why this commit gets no new version, or nothing when it can get one.
-commit_skip_reason() {
-  # A version must match one commit, so none is given out while this folder has uncommitted changes.
-  # "git status --porcelain" prints one line per changed file, and nothing when all is committed.
-  if [ -n "$(git status --porcelain)" ]; then
-    echo "This folder has uncommitted changes, and a version must match a commit."
-  # One version per commit: a new image needs a new commit.
-  elif [ -n "$(commit_version)" ]; then
-    echo "This commit already has version $(commit_version), and a new version needs a new commit."
-  fi
+# check_test_branch: fails unless the run is on a test branch, such as test/month-view.
+# Use it as: check_test_branch "<branch>"
+check_test_branch() {
+  local name=$1
+  [[ "$name" == test/* ]] && return 0
+  echo "This run is on \"${name:-no branch}\", not a test branch. Put the change on a test/<name> branch (see README.md, Pipeline)."
+  return 1
 }
 
-# build_skip_reason: prints why stage 3 is skipped, or nothing when it should run.
-# It only decides, and changes nothing.
-# Use it as: build_skip_reason "<branch>"
-build_skip_reason() {
-  local run_branch=$1
-  if [ "$run_branch" != "main" ]; then
-    echo "It runs only on the main branch, and this branch is \"$run_branch\"."
-  else
-    commit_skip_reason
-  fi
+# check_committed: fails when any file is uncommitted or untracked, and names those files.
+# The stages read the files on disk, but the version tag and main go to the commit, so the two must match.
+check_committed() {
+  local changes
+  changes=$(git status --porcelain)
+  [ -z "$changes" ] && return 0
+  printf '%s\n%s\n' "These files are not committed. Commit them on the test branch, or remove them, then run again:" "$changes"
+  return 1
+}
+
+# check_up_to_date: fails when main has moved past this branch, because the two changes were never tested together.
+# "git merge-base --is-ancestor main HEAD" succeeds when main is part of this branch's history.
+check_up_to_date() {
+  git merge-base --is-ancestor main HEAD && return 0
+  echo "main has moved since this branch began. Bring the branch up to date with main, which starts a fresh run."
+  return 1
+}
+
+# check_unversioned: fails when this commit already has a version, such as after a run that failed once its commit was tagged.
+# One version per commit: a retry needs a new commit, and a skipped build would let main move to a version that was never handed off.
+check_unversioned() {
+  [ -z "$(commit_version)" ] && return 0
+  echo "This commit already has version $(commit_version). Add a new commit to the test branch, such as an empty one, to run again."
+  return 1
+}
+
+## Moving main
+
+# check_not_blocked: fails when the test version was pinned but calendar-notes-gitops's pipeline is blocked, so the run ends red after main has moved, and the waiting run is not missed.
+# "trap - EXIT" turns off drop_failed_build first, because these images were sent on and stay.
+check_not_blocked() {
+  [ -e "$blocked_mark" ] || return 0
+  rm -f "$blocked_mark" && trap - EXIT
+  echo "Version $(commit_version) is released and main has moved, but its test version waits in calendar-notes-gitops. Start that repo's pipeline by hand once its folder is clean (see its README, Pinning an app version)."
+  return 1
+}
+
+# move_main: moves main forward to the current commit.
+# "git fetch . HEAD:main" only fast-forwards main, and refuses anything else.
+move_main() {
+  git fetch --quiet . HEAD:main || return 1
+  echo "main is now at $(git rev-parse --short HEAD)."
+}
+
+# drop_test_branch: switches this folder to main, which now holds the same commit, so no file changes, then deletes the test branch that passed.
+# "git branch -d" deletes only a branch that main already holds, and refuses anything else.
+# Use it as: drop_test_branch "<branch>"
+drop_test_branch() {
+  local name=$1
+  git switch --quiet main && git branch --quiet -d "$name" || return 1
+  echo "Deleted branch $name. This folder is now on main."
 }
 
 ## Stages
@@ -390,20 +445,38 @@ build_stage() {
 ### Pipeline execution
 ######################
 
-# check_stages: runs the stages that every run has, on any branch.
+# Use it as: run_stage "<name>" branch_check "<branch>"
+branch_check() {
+  local run_branch=$1
+  step "Check it is a test branch" check_test_branch "$run_branch"
+  step "Check everything is committed" check_committed
+  step "Check main has not moved past it" check_up_to_date
+  step "Check the commit has no version yet" check_unversioned
+}
+
+# Use it as: run_stage "<name>" main_stage "<branch>"
+main_stage() {
+  local run_branch=$1
+  step "Move main forward" move_main
+  step "Delete the test branch" drop_test_branch "$run_branch"
+  step "Check calendar-notes-gitops's run is not blocked" check_not_blocked
+}
+
+# check_stages: runs the checks and tests, before anything is built.
 check_stages() {
   run_stage "Stage 0: pipeline checks" pipeline_checks
   run_stage "Stage 1: quick checks" quick_checks
   run_stage "Stage 2: unit tests" unit_tests
 }
 
-# build_or_skip: runs stage 3, or says why it is skipped. Stage 3 runs only on main.
-# Use it as: build_or_skip "<branch>"
-build_or_skip() {
-  local run_branch=$1 skip_reason
-  skip_reason=$(build_skip_reason "$run_branch")
-  [ -z "$skip_reason" ] || { printf '\n%s\n' "SKIPPED: Stage 3: build. $skip_reason" && return 0; }
+# run_stages: runs every stage in order, on the branch the run started on.
+# Use it as: run_stages "<branch>"
+run_stages() {
+  local run_branch=$1
+  run_stage "Branch check" branch_check "$run_branch"
+  check_stages
   run_stage "Stage 3: build" build_stage
+  run_stage "Move main" main_stage "$run_branch"
 }
 
 # main: runs the pipeline from the folder this script lives in, so it works from any folder.
@@ -411,8 +484,7 @@ build_or_skip() {
 main() {
   local run_start=$SECONDS
   cd "$(dirname "$0")/.." || exit 1
-  check_stages
-  build_or_skip "$(git branch --show-current)"
+  run_stages "$(git branch --show-current)"
   printf '\n%s\n' "Pipeline passed ($((SECONDS - run_start))s)."
 }
 

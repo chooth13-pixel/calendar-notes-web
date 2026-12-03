@@ -9,7 +9,7 @@ The React app, served by nginx. It owns the seed data.
 - [Data layer](#data-layer)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
-  - [Starting on main](#starting-on-main)
+  - [Starting on a test branch](#starting-on-a-test-branch)
   - [Test version](#test-version)
 - [Image](#image)
   - [Base image](#base-image)
@@ -28,6 +28,7 @@ The script tests use bats, kept as git submodules in `scripts/tests/`. Clone wit
 ## npm scripts
 | Command | What it does |
 |---|---|
+| `npm run check` | Runs the checks of pipeline stages 0 to 2 by hand, in the same order, on any branch, and stops at the first failure: `format:check:pipeline`, `format:check`, `typecheck`, `lint`, `audit`, `test:scripts` and `test`. It builds nothing and moves nothing, so it suits work on `dev`. Keep it in step with the pipeline's stages 0 to 2 when either changes |
 | `npm run format:check` | Checks the code layout with Prettier and changes nothing. Markdown is left out |
 | `npm run format` | Fixes the code layout in place |
 | `npm run typecheck` | Type check with TypeScript |
@@ -81,7 +82,7 @@ An event has these fields:
 - The unit tests run against [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB), with a fresh database per test. The time zone tests save in one zone and read in another, by setting `process.env.TZ` during the test, which Node applies at once.
 
 ## Pipeline
-A plain local script in this repo, `pipeline.sh`. Run it by hand from the root of this repo:
+A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see Starting on a test branch). It can also be run by hand from the root of this repo, on a test branch:
 
 ```sh
 ./scripts/pipeline.sh
@@ -89,10 +90,27 @@ A plain local script in this repo, `pipeline.sh`. Run it by hand from the root o
 
 Its script conventions are in [SCRIPTS.md](SCRIPTS.md). Its test conventions are in [TESTS.md](TESTS.md).
 
+```mermaid
+flowchart TD
+  dev["Work on dev: commits start nothing"] -- "finished work" --> start(["Commit, merge or rebase on a test/* branch"])
+  start --> check{"Branch check"}
+  check -- "other branch, uncommitted file, main moved past it, or commit already has a version" --> refused(["Refused: nothing else runs"])
+  check -- "ok" --> s0["Stage 0: pipeline checks"]
+  s0 --> s1["Stage 1: quick checks"]
+  s1 --> s2["Stage 2: unit tests"]
+  s2 --> s3["Stage 3: build and scan both images"]
+  s3 --> release["Next version: push both images, tag the commit"]
+  release --> handoff["Hand the test version to calendar-notes-gitops"]
+  handoff -- "pinned" --> move["Move main forward, delete the test branch"]
+  move -- "gitops run started" --> passed(["Passed: the folder is on main"])
+  move -- "gitops run blocked" --> blocked(["Failed after main moved: start gitops's run by hand"])
+  s0 & s1 & s2 & s3 & release & handoff -- "fails" --> failed(["Failed: the branch is kept, main stays put"])
+```
+
 ### Script tests
 `npm run test:scripts` tests `pipeline.sh` itself, with no Docker, registry or cluster. Stage 1 runs them, so a failing script test stops the run. A copy without the bats submodules skips them with a warning instead, and stage 1 passes, so a run in such a copy leaves `pipeline.sh` untested.
 
-- **Behavioral tests** (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops folder next to it whose `pin.sh` is a mock. Mock tools in `scripts/tests/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass, and the mock `curl` plays the registry. The tests check a release on main: the image is pushed with the next version, the test image is built from `e2e.Dockerfile`, scanned and pushed with the same version, the commit gets its version tag, `pin.sh` gets the app's name `web`, the version, the registry's fingerprint and both image lines, the local versioned image is removed, and the run fails when the registry gives no fingerprint or the pin fails.
+- **Behavioral tests** (`scripts/tests/pipeline-run.bats`) run the whole script in a throwaway git repo, with a throwaway gitops folder next to it whose `pin.sh` is a mock. Mock tools in `scripts/tests/fakes/` take the place of `npm`, `docker`, `trivy` and `curl`: they record each call and pass, and the mock `curl` plays the registry. The tests check a release on a test branch: the image is pushed with the next version, the test image is built from `e2e.Dockerfile`, scanned and pushed with the same version, the commit gets its version tag, `pin.sh` gets the app's name `web`, the version, the registry's fingerprint and both image lines, the local versioned image is removed, and the run fails when the registry gives no fingerprint or the pin fails, and that when the pin is made but that repo's pipeline is blocked, `main` still moves and the run ends with a failure. They also check the branch check: a run on another branch, such as `dev`, with an uncommitted file, on a branch that `main` has moved past, or on a commit that already has a version, is refused; that a pass moves `main` forward to the tested commit, which carries the version tag, and deletes the test branch; and that a failed run leaves `main` and the branch alone.
 
 The mocks come first on each test's own `PATH` only, so a test never reaches the real tools. Bats, `bats-support` and `bats-assert` are pinned git submodules in `scripts/tests/bats/` and `scripts/tests/test_helper/`. To move to a newer bats, check out its new tag in the submodule and commit the change.
 
@@ -104,35 +122,39 @@ git submodule add https://github.com/bats-core/bats-assert.git scripts/tests/tes
 ```
 Each one is then pinned to a release tag, by checking out the tag in the submodule and committing the change.
 
-### Starting on main
-Git hooks in `.githooks/` start the pipeline on their own whenever a change reaches the main branch: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A commit on any other branch starts nothing. Switch the hooks on once in each copy of the repo:
+### Starting on a test branch
+Git hooks in `.githooks/` start the pipeline on their own whenever a test branch changes: a commit, a merge (fast-forward or not) or a rebase. The command waits for the run and shows its output. A change on any other branch starts nothing. A commit on `main`, including a merge commit, is refused, because `main` only moves when a run passes. Switch the hooks on once in each copy of the repo:
 
 ```sh
 npm run hooks:on
 ```
 
-This points git's `core.hooksPath` setting at `.githooks/`. The hooks are plain `sh` scripts, so they work wherever git does. To check that they are on, `git config --get core.hooksPath` should print `.githooks`.
+This points git's `core.hooksPath` setting at `.githooks/`, and sets `branch.main.mergeoptions` to `--no-ff`, so a merge on `main` is refused (see below). The hooks are plain `sh` scripts, so they work wherever git does. To check that they are on, `git config --get core.hooksPath` should print `.githooks`.
 
-To bring another branch's work into main, use `git merge <branch>` on main. When main is only behind, `git rebase <branch>` on main just moves main forward, and git runs none of these hooks, so no run starts.
+Changes are made on `dev`, where a commit starts nothing. When a change is ready, put it on a branch named `test/<name>`, such as `test/month-view`. Making a branch alone starts nothing, so make the test branch from `main`, then merge `dev` into it: that merge starts the run. A run that passes moves `main` forward to the tested commit, deletes the test branch and leaves the folder on `main`. A failed run keeps its branch, to look into. A merge on `main` is refused too: `branch.main.mergeoptions` set to `--no-ff` makes `git merge <branch>` on `main` always make a merge commit, which `pre-merge-commit` refuses, even when `main` is only behind. Other ways of moving `main` by hand, such as `git reset` or `git branch -f`, are not blocked, so only the pipeline should move `main`.
 
 | Hook | When git runs it | What it does |
 |---|---|---|
-| `post-commit` | After a commit | Runs the pipeline when the branch is main |
-| `post-merge` | After a merge or pull | Runs the pipeline when the branch is main. A merge doesn't run `post-commit` |
-| `post-rewrite` | After a rebase or an amend | Runs the pipeline after a rebase of main. An amend is skipped, because it already runs `post-commit` |
+| `pre-commit` | Before a commit | Refuses the commit when the branch is `main` |
+| `pre-merge-commit` | Before a merge that makes its own commit | Refuses the merge commit when the branch is `main`. Such a merge doesn't run `pre-commit` |
+| `post-commit` | After a commit | Runs the pipeline when the branch is a test branch |
+| `post-merge` | After a merge or pull | Runs the pipeline when the branch is a test branch. A merge doesn't run `post-commit` |
+| `post-rewrite` | After a rebase or an amend | Runs the pipeline after a rebase of a test branch. An amend is skipped, because it already runs `post-commit` |
 
 Stages run fastest first, and a failing stage stops the run.
 
 | Stage | What runs | What stops the run |
 |---|---|---|
+| Branch check | Checks that the run is on a test branch, that every file is committed, that `main` has not moved since the branch began, and that the commit has no version yet | Any other branch, such as `dev`; an uncommitted or untracked file; `main` having moved, because the two changes were never tested together (bring the branch up to date with `main`, which starts a fresh run); or a commit that already has a version, such as after a run that failed once its commit was tagged (add a new commit, such as an empty one, to run again) |
 | 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit`, `npm run test:scripts` | A badly formatted file, a type error, a lint or code analysis error, a high or critical security finding, or a failing script test. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | For a new commit with no uncommitted changes: `docker build --provenance=false -t calendar-notes-web:build .` and the test image, `docker build --provenance=false -f e2e.Dockerfile -t calendar-notes-web-e2e:build .`, then a Trivy scan of each. Passing images get the next version, are pushed to the registry, and their commit is tagged. The version is then sent to `calendar-notes-gitops` as a test version | A failing image build, a high or critical security finding in the web image, or one in the test image that already has a fix, a failing push, a version that the registry already has, or a test version that can't be sent, such as when the registry gives no fingerprint for the version. Lower findings are only shown |
+| 3. Build | `docker build --provenance=false -t calendar-notes-web:build .` and the test image, `docker build --provenance=false -f e2e.Dockerfile -t calendar-notes-web-e2e:build .`, then a Trivy scan of each. Passing images get the next version, are pushed to the registry, and their commit is tagged. The version is then sent to `calendar-notes-gitops` as a test version | A failing image build, a high or critical security finding in the web image, or one in the test image that already has a fix, a failing push, a version that the registry already has, or a test version that can't be sent, such as when the registry gives no fingerprint for the version. Lower findings are only shown |
+| Move main | Moves `main` forward to the tested commit, which only ever fast-forwards it, switches the folder to `main`, and deletes the test branch. Then checks that `calendar-notes-gitops`'s run on the test version wasn't blocked | `main` can't be fast-forwarded; or the test version was pinned but `calendar-notes-gitops`'s run is blocked: `main` has already moved, and the failure says to start that run by hand |
 
-Stage 3 runs only on the main branch, and needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo. A run on any other branch ends after the unit tests. The first scan downloads Trivy's list of known problems, so it takes longer.
+Stage 3 needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo. The first scan downloads Trivy's list of known problems, so it takes longer.
 
-The build names the image `calendar-notes-web:build`, and the test image `calendar-notes-web-e2e:build`. After passing scans, the script gives both the next version (see Image), pushes them as `localhost:5001/calendar-notes-web:<version>` and `localhost:5001/calendar-notes-web-e2e:<version>`, and tags the commit `v<version>`, as an annotated tag with the message `Version <version>`, whose tagger is git's configured user. After the test version is sent, it removes the local versioned names, and each previous build's image when this build made a new one, so only the two `:build` names stay on the machine. A run that fails after the first build removes both `:build` names too, so they only ever belong to builds that were sent on. The script skips the whole stage (the build, the scan, the version, the push, the tag and the test version) when the branch isn't `main`, when the folder has uncommitted changes, or when the commit already has a version. A skip prints one `SKIPPED: Stage 3: build.` line with the reason, and the run still passes.
+The build names the image `calendar-notes-web:build`, and the test image `calendar-notes-web-e2e:build`. After passing scans, the script gives both the next version (see Image), pushes them as `localhost:5001/calendar-notes-web:<version>` and `localhost:5001/calendar-notes-web-e2e:<version>`, and tags the commit `v<version>`, as an annotated tag with the message `Version <version>`, whose tagger is git's configured user. After the test version is sent, it removes the local versioned names, and each previous build's image when this build made a new one, so only the two `:build` names stay on the machine. A run that fails after the first build removes both `:build` names too, so they only ever belong to builds that were sent on.
 
 ### Test version
 The last step of stage 3 offers the new version to the deploy side. After the push, the script asks the registry for both images' fingerprints, whether or not the registry held them before, and the run fails when it gives none. It then hands the app's name, `web`, the version, the web image's fingerprint and the image lines (below) to `calendar-notes-gitops`'s `pin.sh`, which pins them on that repo's own test branch, `test/web-<version>`. Only `calendar-notes-gitops` writes its own desired state, so this script knows nothing of that repo's files or branches. The pin names the image as `<name>:<version>@<fingerprint>`, so the cluster runs exactly that build even if a node holds another image under the same version.
@@ -147,7 +169,7 @@ The image lines go into the pin's commit message, one for each image, and `calen
 If the registry can't answer, the run fails before the push.
 
 - The script looks for `calendar-notes-gitops` in the folder next to this repo. Set `GITOPS_REPO` to use another folder. A run started by a hook takes it from this copy's own git config when it is not already set, so set it once with `git config pipeline.gitopsRepo <gitops-dir>`. It stays in `.git/config`, which is never committed.
-- `pin.sh` works in the `calendar-notes-gitops` folder itself, so the test version is refused while that folder has uncommitted changes. Its pin commit starts that repo's own pipeline, and this run waits for it and shows its output. This script changes neither that repo's main branch nor the promoted desired state. How the pin is made is in that repo's README.
+- `pin.sh` works in the `calendar-notes-gitops` folder. When that folder is clean, it starts that repo's own pipeline on the test version, and this run waits for it and shows its output. When that folder has uncommitted changes, it still pins the test version, on its own branch, but leaves that repo's pipeline blocked and ends with 2: this run then prints a `WARNING` line, moves `main` as usual, and ends with a failure that says the test version waits, so it isn't missed. That run is started there by hand once the folder is clean (see that repo's README). This script changes neither that repo's main branch nor the promoted desired state. How the pin is made is in that repo's README.
 - If the test version can't be sent, the run fails, and `pin.sh` leaves nothing behind. The images stay in the registry and its version is not reused, so a new test version needs a new commit.
 
 List the test versions that have not passed:
@@ -166,8 +188,8 @@ nginx records each request as one structured event, a JSON object in the `event`
 The pipeline gives each image its version (see Pipeline). A version has three numbers: major, minor and patch.
 
 - Major and minor are set by hand, as the `version` in `package.json`. Its patch number is not used.
-- The patch number is automatic. A passing run on the main branch takes the newest `v<major>.<minor>.<patch>` tag in git and adds one. The first version of a new major or minor ends in 0.
-- One version per commit. A commit that already has a version gets no second one, so a new image needs a new commit.
+- The patch number is automatic. A passing run takes the newest `v<major>.<minor>.<patch>` tag in git and adds one. The first version of a new major or minor ends in 0.
+- One version per commit. A commit that already has a version gets no second one: the branch check refuses it, so a new image, or a retry after a run that failed once its commit was tagged, needs a new commit.
 - A version is never reused. The run fails when the registry already has the version it worked out.
 
 ### Base image
