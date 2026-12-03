@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHAPE_VERSION } from './event-store';
 import { IndexedDbEventStore } from './indexeddb-event-store';
 
 const machineZone = process.env.TZ;
@@ -177,5 +178,34 @@ describe('IndexedDbEventStore', () => {
 
     // Assert
     await expect(deleting).resolves.toBeUndefined();
+  });
+
+  it(`GIVEN empty browser storage
+    WHEN the store is opened for the first time
+    THEN the database is stored at the current shape version`, async () => {
+    // Arrange: the shared setup gives empty storage.
+
+    // Act
+    await IndexedDbEventStore.open();
+
+    // Assert
+    expect(await indexedDB.databases()).toEqual([
+      { name: 'calendar-notes', version: SHAPE_VERSION },
+    ]);
+  });
+
+  it(`GIVEN a database stored at the current shape version
+    WHEN the app is reopened
+    THEN the stored shape version reads back the same`, async () => {
+    // Arrange
+    await IndexedDbEventStore.open();
+
+    // Act
+    await IndexedDbEventStore.open();
+
+    // Assert
+    expect(await indexedDB.databases()).toEqual([
+      { name: 'calendar-notes', version: SHAPE_VERSION },
+    ]);
   });
 });

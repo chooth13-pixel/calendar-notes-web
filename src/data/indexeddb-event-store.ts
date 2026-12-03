@@ -1,18 +1,22 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { CalendarEvent, EventStore, NewEvent } from './event-store';
+import {
+  SHAPE_VERSION,
+  type CalendarEvent,
+  type EventStore,
+  type NewEvent,
+} from './event-store';
 
 interface CalendarDb extends DBSchema {
   events: { key: string; value: CalendarEvent };
 }
 
 const DB_NAME = 'calendar-notes';
-const DB_VERSION = 1;
 
 export class IndexedDbEventStore implements EventStore {
   private constructor(private readonly db: IDBPDatabase<CalendarDb>) {}
 
   static async open() {
-    const db = await openDB<CalendarDb>(DB_NAME, DB_VERSION, {
+    const db = await openDB<CalendarDb>(DB_NAME, SHAPE_VERSION, {
       upgrade: (db) => {
         db.createObjectStore('events', { keyPath: 'id' });
       },

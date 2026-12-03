@@ -1,3 +1,5 @@
+export const SHAPE_VERSION = 1;
+
 export interface CalendarEvent {
   id: string;
   title: string;
