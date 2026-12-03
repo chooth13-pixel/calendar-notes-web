@@ -325,14 +325,11 @@ unit_tests() {
   step "Unit tests with coverage" npm run --silent test
 }
 
-# scan_steps: scans one built image.
-# The scan runs twice, because one Trivy run cannot show every finding and stop on only some of them.
-# "--scanners vuln" looks only for known security problems, and "--exit-code" is what Trivy returns when it finds any. The first pass shows the lower findings and never stops the run. The second stops it on a high or critical finding.
-# The test image is never deployed, so its second pass adds "--ignore-unfixed": it stops the run only on a high or critical finding that has a fix, since a fix that exists but wasn't applied is the one thing a rebuild can change. The web image's second pass stops on every high or critical finding.
+# scan_steps: scans one built image, and stops the run on a high or critical finding. Only those findings are shown, because lower ones would only add noise to every run; the image scanner in the cluster records them for running images.
+# The test image is never deployed, so its scan adds "--ignore-unfixed": it stops the run only on a high or critical finding that has a fix, since a fix that exists but wasn't applied is the one thing a rebuild can change. The web image's scan stops on every high or critical finding.
 # Use it as: scan_steps "<label>" "<image name>" [--ignore-unfixed]
 scan_steps() {
   local label=$1 name=$2 extra=${3:-}
-  step "Scan the $label, lower findings" trivy image --scanners vuln --severity UNKNOWN,LOW,MEDIUM --exit-code 0 "$name:build"
   step "Scan the $label, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 ${extra:+"$extra"} "$name:build"
 }
 
