@@ -66,6 +66,7 @@ The app keeps its events in the browser, in IndexedDB, through the [idb](https:/
 | `event-store.ts` | The event's type, `CalendarEvent`, and `EventStore`, the interface the rest of the app uses: `add`, `get`, `list`, `update` and `delete`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place |
 | `open-event-store.ts` | `openEventStore()`, the one place that picks and opens the store. It gives back an `EventStore`, today the IndexedDB one |
 | `indexeddb-event-store.ts` | `IndexedDbEventStore`, which keeps events in the database `calendar-notes` (version 1), in one object store, `events`, keyed by `id`. `IndexedDbEventStore.open()` is the only way to make one, so every store has an open database |
+| `persistent-storage.ts` | `requestPersistentStorage()`, which asks the browser to keep the app's storage when disk space runs low (see Persistent storage below) |
 
 An event has these fields:
 
@@ -80,6 +81,13 @@ An event has these fields:
 - `update(id, changes)` merges in only the given fields and moves `updatedAt` on. It reads and writes in one transaction, so another tab can't change or delete the event in between. For an id with no event, it fails with `Event not found`.
 - `delete(id)` succeeds even when no event has that id.
 - The unit tests run against [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB), with a fresh database per test. The time zone tests save in one zone and read in another, by setting `process.env.TZ` during the test, which Node applies at once.
+
+### Persistent storage
+By default a browser may clear a site's storage, IndexedDB included, when disk space runs low. At start-up the app asks the browser to make its storage persistent, so only the user can clear it. The page doesn't wait for the answer, because some browsers, such as Firefox, ask the user first.
+
+- If the storage is already persistent, the app doesn't ask again.
+- The browser may say no. Chrome and Edge decide on their own, for example from whether the site is bookmarked or installed.
+- The answer shows once in the browser console: `Storage: persistent`, `Storage: best-effort` (the browser said no or failed) or `Storage: unsupported` (the browser can't do it). The app works the same in all three cases.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see Starting on a test branch). It can also be run by hand from the root of this repo, on a test branch:

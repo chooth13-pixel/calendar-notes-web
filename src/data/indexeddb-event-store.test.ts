@@ -115,7 +115,8 @@ describe('IndexedDbEventStore', () => {
 
   it(`GIVEN a saved event
     WHEN its title is changed later
-    THEN its last changed time moves forward and its created time stays the same`, async () => {
+    THEN its last changed time moves forward
+    AND its created time stays the same`, async () => {
     // Arrange
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-03T09:30:00Z'));
