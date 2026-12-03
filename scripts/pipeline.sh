@@ -353,10 +353,13 @@ scan_steps() {
 # image_steps: builds the web image and the test image, and scans both.
 # Once the first image is built, a run that fails from then on removes both (see drop_failed_build).
 # "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
+# "--pull" picks up a newer base image when the registry has one. UPGRADE_DAY, the date in UTC, makes the Dockerfiles' system package upgrade run again once a day, because Docker would otherwise reuse that step's result for as long as the base is unchanged, and package fixes would never arrive.
 image_steps() {
-  step "Build the image" docker build --provenance=false -t "$app_image:build" .
+  local upgrade_day
+  upgrade_day=$(date -u +%F)
+  step "Build the image" docker build --provenance=false --pull --build-arg "UPGRADE_DAY=$upgrade_day" -t "$app_image:build" .
   trap drop_failed_build EXIT
-  step "Build the test image" docker build --provenance=false -f e2e.Dockerfile -t "$test_image:build" .
+  step "Build the test image" docker build --provenance=false --pull --build-arg "UPGRADE_DAY=$upgrade_day" -f e2e.Dockerfile -t "$test_image:build" .
   scan_steps "image" "$app_image"
   scan_steps "test image" "$test_image" --ignore-unfixed
 }

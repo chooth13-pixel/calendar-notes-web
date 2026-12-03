@@ -26,7 +26,7 @@ setup() {
   run "$WEB/scripts/pipeline.sh"
 
   # Assert
-  run grep --fixed-strings --line-regexp "docker build --provenance=false -f e2e.Dockerfile -t calendar-notes-web-e2e:build ." "$FAKE_LOG"
+  run grep --extended-regexp --line-regexp "docker build --provenance=false --pull --build-arg UPGRADE_DAY=[0-9]{4}-[0-9]{2}-[0-9]{2} -f e2e.Dockerfile -t calendar-notes-web-e2e:build \." "$FAKE_LOG"
   assert_success
   run grep --fixed-strings --line-regexp "trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed calendar-notes-web-e2e:build" "$FAKE_LOG"
   assert_success

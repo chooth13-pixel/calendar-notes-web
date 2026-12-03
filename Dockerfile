@@ -7,9 +7,10 @@ COPY . .
 RUN npm run build
 
 # Stage 2: serve the built site with nginx
-# The base image follows nginx's 1.30 alpine line, so a rebuilt nginx image is picked up once it is pulled, and the upgrade below then runs again.
+# The base image follows nginx's 1.30 alpine line, and the pipeline builds with --pull, so a rebuilt nginx image is picked up on the next build.
 FROM nginx:1.30-alpine
-# Update the system packages, so fixes newer than the base image are included.
+# The pipeline passes the day's date as UPGRADE_DAY, so the upgrade below runs again once a day instead of Docker reusing an older result, and package fixes newer than the base image are included.
+ARG UPGRADE_DAY
 RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
