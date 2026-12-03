@@ -7,9 +7,7 @@
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
-#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each.
-#                             Passing images get the next version, are pushed to the registry, and the commit is tagged with the version.
-#                             The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
+#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
 #   Move main:                main moves forward to the tested commit, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed.
 #
 # Its script conventions are in SCRIPTS.md.
@@ -18,7 +16,6 @@
 ### Pipeline definitions
 ########################
 
-# (-u) treat an unset variable as an error, and (-o pipefail) treat a chain of commands joined by "|" fail when any command in it fails.
 set -uo pipefail
 
 ## Stages and steps
@@ -44,19 +41,13 @@ step_header() {
 # step: runs one step of a stage. A failing step ends the whole run.
 # Use it as: step "<name>" <command> <arguments>
 step() {
-  # Keep the first argument as the step's name, visible only in this function.
   local name=$1
-  # Drop the name from the arguments, so only the command is left.
   shift
   step_header "$name"
-  # Run the command, and end the run when it fails.
   "$@" || fail_run "$name"
 }
 
-# run_stage: runs one stage, then prints its result and time.
-# The stage's name and start time are local, so they end with the stage.
-# "printf '\n%s\n'" prints an empty line, then the text.
-# Any arguments after the stage function go to it.
+# run_stage: runs one stage, then prints its result and time. Any arguments after the stage function go to it.
 # Use it as: run_stage "<name>" <stage function> <arguments>
 run_stage() {
   local current_stage=$1 stage_function=$2
@@ -68,13 +59,11 @@ run_stage() {
 
 ## Versions
 
-# The local image registry that the versioned image is pushed to.
 readonly registry="localhost:5001"
 
 # newest_version_tag: prints the newest plain version tag, such as v0.1.0, among the tags git lists.
 # Use it as: newest_version_tag <options for "git tag">
 newest_version_tag() {
-  # Newest version first. The grep keeps only plain version tags, and "head" keeps the first one.
   git tag "$@" --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1
 }
 
@@ -91,8 +80,8 @@ next_patch() {
   if [ -z "$tag" ]; then
     echo 0
   else
-    # "${tag##*.}" is the part after the last dot: the patch number.
-    echo $((${tag##*.} + 1))
+    local last_patch=${tag##*.}
+    echo $((last_patch + 1))
   fi
 }
 
@@ -116,7 +105,6 @@ next_version() {
 
 # commit_version: prints the version that the current commit already has, without the "v". It prints nothing when the commit has none yet.
 commit_version() {
-  # "--points-at HEAD" lists only the tags on the current commit, and "sed" drops the leading "v".
   newest_version_tag --points-at HEAD --list 'v*' | sed 's/^v//'
 }
 
@@ -229,7 +217,6 @@ remove_previous_image() {
 ## Manifest test version
 
 # The folder of the calendar-notes-gitops repo, which receives the test version.
-# It is the folder next to this one, unless GITOPS_REPO names another.
 readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 
 # A file whose presence means the test version was pinned but calendar-notes-gitops's pipeline is blocked. It lives in the system's temp folder, named after this run, so it lasts only as long as the run.
@@ -277,7 +264,6 @@ check_committed() {
 }
 
 # check_up_to_date: fails when main has moved past this branch, because the two changes were never tested together.
-# "git merge-base --is-ancestor main HEAD" succeeds when main is part of this branch's history.
 check_up_to_date() {
   git merge-base --is-ancestor main HEAD && return 0
   echo "main has moved since this branch began. Bring the branch up to date with main, which starts a fresh run."
@@ -483,7 +469,6 @@ run_stages() {
 }
 
 # main: runs the pipeline from the folder this script lives in, so it works from any folder.
-# "run_start" remembers when the run started. SECONDS is bash's built-in timer.
 main() {
   local run_start=$SECONDS
   cd "$(dirname "$0")/.." || exit 1

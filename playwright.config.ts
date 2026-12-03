@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The address of the web app under test. The caller passes it in, so the
-// tests never pick a stack on their own and never start a server.
+// The address of the web app under test. The caller passes it in, so the tests never pick a stack on their own and never start a server.
 const baseURL = process.env.BASE_URL;
 if (!baseURL) {
   throw new Error(

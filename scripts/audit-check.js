@@ -1,8 +1,6 @@
 // Library security scan with an allow list.
 //
-// Runs "npm audit", then lists each vulnerability once, with its severity and package.
-// A high or critical vulnerability fails the run, unless audit-allow.json lists its ID with an end date ("until") that hasn't passed. Lower vulnerabilities are only shown.
-// Allow list entries that no longer show up in the audit are ignored.
+// Runs "npm audit", then lists each vulnerability once, with its severity and package. A high or critical vulnerability fails the run, unless audit-allow.json lists its ID with an end date ("until") that hasn't passed. Lower vulnerabilities are only shown. Allow list entries that no longer show up in the audit are ignored.
 //
 // Run it with "npm run audit", so npm tells it where npm itself is.
 

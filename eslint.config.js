@@ -6,7 +6,6 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-// Lint, code analysis (sonarjs) and risky-code checks (security) in one run.
 export default defineConfig([
   globalIgnores([
     'dist',
