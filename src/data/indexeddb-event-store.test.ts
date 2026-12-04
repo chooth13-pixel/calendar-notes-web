@@ -2,23 +2,26 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SHAPE_VERSION } from './event-store';
+import { SCHEMA_VERSION } from './event-store';
 import { IndexedDbEventStore } from './indexeddb-event-store';
-import { SHAPE_STEPS } from './shape-upgrades';
+import { SCHEMA_STEPS } from './schema-upgrades';
 
 const machineZone = process.env.TZ;
 
-const shape1Event = {
-  id: 'shape-1-event',
+const savedEvent = {
+  id: 'saved-event',
   title: 'Dentist',
   date: '2026-11-03',
+  isHoliday: false,
   createdAt: '2026-11-01T09:00:00.000Z',
   updatedAt: '2026-11-01T09:00:00.000Z',
 };
 
-// Written straight into a version-1 database, as the app saved it before shape 2, without the store's own code.
-async function saveShape1Events(events: object[]): Promise<void> {
-  const db = await openDB('calendar-notes', 1, {
+const currentMajor = Number(SCHEMA_VERSION.split('.')[0]);
+
+// Written straight into the database at a given IndexedDB version, without the store's own code.
+async function saveAtVersion(version: number, events: object[]): Promise<void> {
+  const db = await openDB('calendar-notes', version, {
     upgrade: (db) => {
       db.createObjectStore('events', { keyPath: 'id' });
     },
@@ -27,6 +30,17 @@ async function saveShape1Events(events: object[]): Promise<void> {
     await db.put('events', event);
   }
   db.close();
+}
+
+// Reads the database's IndexedDB version and events without the store's own code.
+async function storedDatabase(): Promise<{
+  version: number;
+  events: unknown[];
+}> {
+  const db = await openDB('calendar-notes');
+  const stored = { version: db.version, events: await db.getAll('events') };
+  db.close();
+  return stored;
 }
 
 // Checks the move took effect, so a test can't quietly run in the machine's own zone.
@@ -206,21 +220,22 @@ describe('IndexedDbEventStore', () => {
 
   it(`GIVEN empty browser storage
     WHEN the store is opened for the first time
-    THEN the database is stored at the current shape version`, async () => {
+    THEN the database's IndexedDB version is web's major version`, async () => {
     // Arrange: the shared setup gives empty storage.
 
     // Act
     await IndexedDbEventStore.open();
 
     // Assert
-    expect(await indexedDB.databases()).toEqual([
-      { name: 'calendar-notes', version: SHAPE_VERSION },
-    ]);
+    expect(await storedDatabase()).toEqual({
+      version: currentMajor,
+      events: [],
+    });
   });
 
-  it(`GIVEN a database stored at the current shape version
+  it(`GIVEN a database at web's major version
     WHEN the app is reopened
-    THEN the stored shape version reads back the same`, async () => {
+    THEN the version reads back the same`, async () => {
     // Arrange
     await IndexedDbEventStore.open();
 
@@ -228,23 +243,25 @@ describe('IndexedDbEventStore', () => {
     await IndexedDbEventStore.open();
 
     // Assert
-    expect(await indexedDB.databases()).toEqual([
-      { name: 'calendar-notes', version: SHAPE_VERSION },
-    ]);
+    expect((await storedDatabase()).version).toBe(currentMajor);
   });
 
-  it(`GIVEN events saved in shape 1
-    WHEN the store is opened
-    THEN each event is upgraded to the current shape
-    AND keeps its other fields`, async () => {
+  it(`GIVEN a database saved by an app from a newer major version
+    WHEN this app opens it
+    THEN opening fails
+    AND the database and its events are left as they were`, async () => {
     // Arrange
-    await saveShape1Events([shape1Event]);
+    await saveAtVersion(currentMajor + 1, [savedEvent]);
 
     // Act
-    const store = await IndexedDbEventStore.open();
+    const opening = IndexedDbEventStore.open();
 
     // Assert
-    expect(await store.list()).toEqual([{ ...shape1Event, isHoliday: false }]);
+    await expect(opening).rejects.toThrow();
+    expect(await storedDatabase()).toEqual({
+      version: currentMajor + 1,
+      events: [savedEvent],
+    });
   });
 
   it(`GIVEN empty browser storage
@@ -260,7 +277,7 @@ describe('IndexedDbEventStore', () => {
     expect(await store.get(saved.id)).toMatchObject({ isHoliday: false });
   });
 
-  it(`GIVEN an event saved in the current shape as a holiday
+  it(`GIVEN an event saved in the current schema as a holiday
     WHEN the app is reopened
     THEN the event is left as it is`, async () => {
     // Arrange
@@ -278,50 +295,53 @@ describe('IndexedDbEventStore', () => {
     expect(await reopened.list()).toEqual([saved]);
   });
 
-  it(`GIVEN events saved in shape 1
-    WHEN the store is opened at shape 3
-    THEN the 1-to-2 step runs
-    AND then the 2-to-3 step runs`, async () => {
+  it(`GIVEN events saved at the current major version
+    WHEN the store is opened by the next major version, with an upgrade step
+    THEN the step runs on every event
+    AND the database moves to the next major version`, async () => {
     // Arrange
-    await saveShape1Events([shape1Event]);
-    const steps = new Map(SHAPE_STEPS).set(2, (event) => ({
+    await saveAtVersion(currentMajor, [savedEvent]);
+    const nextMajor = currentMajor + 1;
+    const steps = new Map(SCHEMA_STEPS).set(nextMajor, (event: object) => ({
       ...event,
       category: 'personal',
     }));
 
     // Act
-    const store = await IndexedDbEventStore.open({ version: 3, steps });
+    await IndexedDbEventStore.open({ schemaVersion: `${nextMajor}.0`, steps });
 
     // Assert
-    expect(await store.list()).toEqual([
-      { ...shape1Event, isHoliday: false, category: 'personal' },
-    ]);
-    expect(await indexedDB.databases()).toEqual([
-      { name: 'calendar-notes', version: 3 },
-    ]);
+    expect(await storedDatabase()).toEqual({
+      version: nextMajor,
+      events: [{ ...savedEvent, category: 'personal' }],
+    });
   });
 
-  it(`GIVEN events saved in shape 1
-    WHEN the store is opened at shape 3
-    AND the 2-to-3 step fails
+  it(`GIVEN events saved at the current major version
+    WHEN the store is opened by the next major version
+    AND its upgrade step fails
     THEN opening fails
-    AND the database stays at shape 1 with its events unchanged`, async () => {
+    AND the database and its events are left as they were`, async () => {
     // Arrange
-    await saveShape1Events([shape1Event]);
+    await saveAtVersion(currentMajor, [savedEvent]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const steps = new Map(SHAPE_STEPS).set(2, () => {
+    const nextMajor = currentMajor + 1;
+    const steps = new Map(SCHEMA_STEPS).set(nextMajor, () => {
       throw new Error('Step failed');
     });
 
     // Act
-    const opening = IndexedDbEventStore.open({ version: 3, steps });
+    const opening = IndexedDbEventStore.open({
+      schemaVersion: `${nextMajor}.0`,
+      steps,
+    });
 
     // Assert
     await expect(opening).rejects.toThrow();
-    const db = await openDB('calendar-notes');
-    expect(db.version).toBe(1);
-    expect(await db.getAll('events')).toEqual([shape1Event]);
-    db.close();
+    expect(await storedDatabase()).toEqual({
+      version: currentMajor,
+      events: [savedEvent],
+    });
   });
 
   it(`GIVEN a store with saved events
@@ -337,5 +357,37 @@ describe('IndexedDbEventStore', () => {
 
     // Assert
     expect(await store.list()).toEqual([]);
+  });
+
+  it(`GIVEN events saved by a newer minor version, with a field this app doesn't know
+    WHEN this app opens the store
+    THEN it opens
+    AND the event reads back with the unknown field`, async () => {
+    // Arrange
+    const newerEvent = { ...savedEvent, startTime: '09:30' };
+    await saveAtVersion(currentMajor, [newerEvent]);
+
+    // Act
+    const store = await IndexedDbEventStore.open();
+
+    // Assert
+    expect(await store.list()).toEqual([newerEvent]);
+  });
+
+  it(`GIVEN an event saved by a newer minor version, with a field this app doesn't know
+    WHEN this app edits its title
+    THEN the unknown field is kept in storage`, async () => {
+    // Arrange
+    const newerEvent = { ...savedEvent, startTime: '09:30' };
+    await saveAtVersion(currentMajor, [newerEvent]);
+    const store = await IndexedDbEventStore.open();
+
+    // Act
+    await store.update(newerEvent.id, { title: 'Dentist, moved' });
+
+    // Assert
+    expect((await storedDatabase()).events).toEqual([
+      expect.objectContaining({ title: 'Dentist, moved', startTime: '09:30' }),
+    ]);
   });
 });

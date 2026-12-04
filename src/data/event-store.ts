@@ -1,4 +1,6 @@
-export const SHAPE_VERSION = 2;
+import { version } from '../../package.json';
+
+export const SCHEMA_VERSION = version.split('.').slice(0, 2).join('.');
 
 export interface CalendarEvent {
   id: string;

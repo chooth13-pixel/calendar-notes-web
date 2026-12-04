@@ -1,11 +1,11 @@
 import { IDBPTransaction, openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import {
-  SHAPE_VERSION,
+  SCHEMA_VERSION,
   type CalendarEvent,
   type EventStore,
   type NewEvent,
 } from './event-store';
-import { SHAPE_STEPS, upgradeEvent } from './shape-upgrades';
+import { SCHEMA_STEPS, upgradeEvent } from './schema-upgrades';
 
 interface CalendarDb extends DBSchema {
   events: { key: string; value: CalendarEvent };
@@ -16,8 +16,11 @@ const DB_NAME = 'calendar-notes';
 export class IndexedDbEventStore implements EventStore {
   private constructor(private readonly db: IDBPDatabase<CalendarDb>) {}
 
-  static async open({ version = SHAPE_VERSION, steps = SHAPE_STEPS } = {}) {
-    const db = await openDB<CalendarDb>(DB_NAME, version, {
+  static async open({
+    schemaVersion = SCHEMA_VERSION,
+    steps = SCHEMA_STEPS,
+  } = {}) {
+    const db = await openDB<CalendarDb>(DB_NAME, parseInt(schemaVersion), {
       upgrade: async (db, oldVersion, _newVersion, tx) => {
         if (oldVersion === 0) {
           db.createObjectStore('events', { keyPath: 'id' });
@@ -36,7 +39,12 @@ export class IndexedDbEventStore implements EventStore {
         let cursor = await tx.objectStore('events').openCursor();
         while (cursor) {
           await cursor.update(
-            upgradeEvent(cursor.value, oldVersion, version, steps),
+            upgradeEvent(
+              cursor.value,
+              oldVersion,
+              parseInt(schemaVersion),
+              steps,
+            ),
           );
           cursor = await cursor.continue();
         }

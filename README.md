@@ -7,7 +7,7 @@ The React app, served by nginx. It owns the seed data.
 - [npm scripts](#npm-scripts)
   - [Allow list](#allow-list)
 - [Data layer](#data-layer)
-  - [Shape version](#shape-version)
+  - [Schema version](#schema-version)
   - [Persistent storage](#persistent-storage)
   - [Seed data](#seed-data)
 - [Pipeline](#pipeline)
@@ -66,10 +66,10 @@ The app keeps its events in the browser, in IndexedDB, through the [idb](https:/
 
 | File | What it holds |
 |---|---|
-| `event-store.ts` | The event's type, `CalendarEvent`, its shape version, `SHAPE_VERSION` (see Shape version below), and `EventStore`, the interface the rest of the app uses: `add`, `get`, `list`, `update` and `delete`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place |
+| `event-store.ts` | The event's type, `CalendarEvent`, its schema version, `SCHEMA_VERSION` (see Schema version below), and `EventStore`, the interface the rest of the app uses: `add`, `get`, `list`, `update` and `delete`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place |
 | `open-event-store.ts` | `openEventStore()`, the one place that picks and opens the store. It gives back an `EventStore`, today the IndexedDB one |
-| `indexeddb-event-store.ts` | `IndexedDbEventStore`, which keeps events in the database `calendar-notes`, at the shape version, in one object store, `events`, keyed by `id`. `IndexedDbEventStore.open()` is the only way to make one, so every store has an open database |
-| `shape-upgrades.ts` | `SHAPE_STEPS`, one step per shape change, and `upgradeEvent()`, which brings an event from an older shape up to the current one. It knows nothing of IndexedDB, so import can use it on a file's events too (see Shape version below) |
+| `indexeddb-event-store.ts` | `IndexedDbEventStore`, which keeps events in the database `calendar-notes`, at the schema version's major number, in one object store, `events`, keyed by `id`. `IndexedDbEventStore.open()` is the only way to make one, so every store has an open database |
+| `schema-upgrades.ts` | `SCHEMA_STEPS`, the upgrade step for each major version that changes stored events, and `upgradeEvent()`, which brings an event from an older major up to the current one. It knows nothing of IndexedDB, so import can use it on a file's events too (see Schema version below) |
 | `persistent-storage.ts` | `requestPersistentStorage()`, which asks the browser to keep the app's storage when disk space runs low (see Persistent storage below) |
 
 An event has these fields:
@@ -87,27 +87,38 @@ An event has these fields:
 - `delete(id)` succeeds even when no event has that id.
 - The unit tests run against [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB), with a fresh database per test. The time zone tests save in one zone and read in another, by setting `process.env.TZ` during the test, which Node applies at once.
 
-### Shape version
-An event's shape is its set of fields. `SHAPE_VERSION` in `event-store.ts` says which shape the app uses: a whole number, starting at 1, that goes up by one each time the stored shape changes. The IndexedDB database's own version is the shape version, so the browser's stored data always records the shape it was saved in. When the app opens a database that is new or at a lower version, IndexedDB runs the store's upgrade step in `IndexedDbEventStore.open()`:
+### Schema version
+An event's schema is its set of fields. `SCHEMA_VERSION` in `event-store.ts` is the app's major.minor version, such as `1.0`, read from `package.json` at build time. The minor or major number only goes up when the schema changes, so a release without a schema change is a patch and keeps the same schema version.
+
+Two numbers come from it:
+
+| Number | Where it lives | What it does |
+|---|---|---|
+| Schema version, such as `1.0` | `SCHEMA_VERSION`, and later each export file | Says which schema the app or a file uses |
+| Storage version, such as `1` | The IndexedDB database's own version, which is the schema version's major number | The browser refuses an app that asks for a lower number, so an app from an older major can't open newer data |
+
+A minor change isn't recorded in storage. It only adds optional fields, so an app from an older minor of the same major opens the data, ignores fields it doesn't know, and keeps them when it saves an edit, because `update` merges into the stored event. That makes a rollback within one major safe.
+
+When the app opens a database that is new or at a lower major, IndexedDB runs the store's upgrade step in `IndexedDbEventStore.open()`:
 
 - A new database gets its `events` store.
-- An older one has every stored event passed through `upgradeEvent()`, one step per version, in order.
+- An older one has every stored event passed through `upgradeEvent()`, which runs the step for each major after the stored one, in order. A major with no step leaves events as they are.
 - If any step fails, the whole upgrade is cancelled: the database keeps its old version and events, the error is logged, and `open()` fails.
 
-| Shape | Change | Step from the shape before |
+| Schema | Change | Upgrade step |
 |---|---|---|
-| 1 | The first shape | None |
-| 2 | Adds `isHoliday` | Sets `isHoliday` to `false` |
+| 1.0 | The first stored schema | None |
 
-A shape change takes these steps:
+A schema change takes these steps:
 
-1. Change `CalendarEvent` and raise `SHAPE_VERSION` by one.
-2. Add a step to `SHAPE_STEPS`, keyed by the version it starts from, and a row to the table above.
-3. Add a test that saves events in the shape before and opens the store.
-4. Bump the app's version by hand in `package.json`: the minor number if old data still fits, the major number if it doesn't.
-5. Update the shared event shape in the plan's `schemas/event.md`.
+1. **A compatible change (minor):** add the new field to `CalendarEvent` as optional, where "missing" means what an older app already does, such as no start time meaning an all-day event. Bump the minor number in `package.json`.
+2. **A breaking change (major):** a renamed or removed field, a field that changes meaning, a change an older app could get wrong if it edited the data, or a new index. Bump the major number in `package.json`, and add a step to `SCHEMA_STEPS` keyed by the new major, if stored events need changing.
+3. Add a row to the table above, and a test that saves events as the version before left them, then opens the store.
+4. Update the shared event schema in the plan's `schemas/event.md`.
 
-`open()` also takes a version and steps of its own, for tests only, such as a made-up step to check several versions in a row.
+`open()` also takes a schema version and steps of its own, for tests only, such as a made-up step to check an upgrade to the next major.
+
+Side note for a browser that ran the dev server before 1.0: its `calendar-notes` database is at version 2, which the app refuses. Delete it once, in the browser's developer tools (Application, then IndexedDB) or with `indexedDB.deleteDatabase('calendar-notes')` in the console.
 
 ### Persistent storage
 By default a browser may clear a site's storage, IndexedDB included, when disk space runs low. At start-up the app asks the browser to make its storage persistent, so only the user can clear it. The page doesn't wait for the answer, because some browsers, such as Firefox, ask the user first.
