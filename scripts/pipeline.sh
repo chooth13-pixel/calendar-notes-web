@@ -5,7 +5,7 @@
 #
 #   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, and the commit has no version yet.
 #   Stage 0, pipeline checks: format check of this script.
-#   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests.
+#   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests, which fail when bats is missing.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
 #   Move main:                main moves forward to the tested commit, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed.
@@ -318,7 +318,7 @@ quick_checks() {
   step "Type check" npm run --silent typecheck
   step "Lint and code analysis" npm run --silent lint
   step "Security scan of the libraries" npm run --silent audit
-  step "Script tests" npm run --silent test:scripts
+  step "Script tests" env REQUIRE_BATS=1 npm run --silent test:scripts
 }
 
 unit_tests() {
