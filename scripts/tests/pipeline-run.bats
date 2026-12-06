@@ -73,7 +73,7 @@ setup() {
   run "$WEB/scripts/pipeline.sh"
 
   # Assert
-  run git -C "$WEB" tag --points-at HEAD
+  run git -C "$WEB" tag --points-at main^
   assert_output "v0.2.1"
 }
 
@@ -178,10 +178,10 @@ setup() {
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline passed
-# THEN main moves forward to the tested commit
+# THEN main moves forward to the changelog commit after the tested commit
 # AND the test branch is deleted
 # AND the folder is on main
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline passed, then main moves forward to the tested commit and the test branch is deleted and the folder is on main" {
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline passed, then main moves forward to the changelog commit after the tested commit and the test branch is deleted and the folder is on main" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
@@ -196,7 +196,7 @@ setup() {
 
   # Assert
   assert_success
-  assert_equal "$(git -C "$WEB" rev-parse main)" "$tested"
+  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
   assert_equal "$(git -C "$WEB" branch --list test/change)" ""
   assert_equal "$(git -C "$WEB" branch --show-current)" "main"
 }
@@ -231,8 +231,8 @@ setup() {
 # AND pin.sh pins the test version
 # AND its gitops pipeline is blocked
 # THEN it fails with a warning
-# AND main moves forward to the tested commit
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and pin.sh pins the test version and its gitops pipeline is blocked, then it fails with a warning and main moves forward to the tested commit" {
+# AND main moves forward to the changelog commit after the tested commit
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and pin.sh pins the test version and its gitops pipeline is blocked, then it fails with a warning and main moves forward to the changelog commit after the tested commit" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
@@ -250,7 +250,7 @@ setup() {
   assert_failure
   assert_output --partial 'WARNING: test version 0.2.1 is pinned in calendar-notes-gitops, but its pipeline is blocked'
   assert_output --partial 'Version 0.2.1 is released and main has moved, but its test version waits in calendar-notes-gitops.'
-  assert_equal "$(git -C "$WEB" rev-parse main)" "$tested"
+  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
 }
 
 # Feature: Branch check

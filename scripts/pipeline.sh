@@ -3,12 +3,12 @@
 # The calendar-notes-web pipeline. Stages run fastest first, and a failing stage stops the run.
 # It runs only on a test branch, and main moves forward only when a run passes, so main holds only changes whose run passed.
 #
-#   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, and the commit has no version yet.
+#   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, the commit has no version yet, and every commit on the branch has a typed message (scripts/commit-message.sh).
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests, which fail when bats is missing.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
-#   Move main:                main moves forward to the tested commit, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed.
+#   Move main:                a CHANGELOG.md section for the version is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit, right after the tagged one, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -17,6 +17,9 @@
 ########################
 
 set -uo pipefail
+
+# The git-cliff to use, which writes the changelog. CLIFF can name another one, such as a copy that is not on the PATH.
+readonly cliff="${CLIFF:-git-cliff}"
 
 ## Stages and steps
 
@@ -106,6 +109,11 @@ next_version() {
 # commit_version: prints the version that the current commit already has, without the "v". It prints nothing when the commit has none yet.
 commit_version() {
   newest_version_tag --points-at HEAD --list 'v*' | sed 's/^v//'
+}
+
+# released_version: prints the version this run released, without the "v": the newest version tag on the branch, as the changelog commit now follows the tagged one.
+released_version() {
+  newest_version_tag --merged HEAD --list 'v*' | sed 's/^v//'
 }
 
 ## Image
@@ -285,8 +293,34 @@ check_unversioned() {
 check_not_blocked() {
   [ -e "$blocked_mark" ] || return 0
   rm -f "$blocked_mark" && trap - EXIT
-  echo "Version $(commit_version) is released and main has moved, but its test version waits in calendar-notes-gitops. Start that repo's pipeline by hand once its folder is clean (see its README, Pinning an app version)."
+  echo "Version $(released_version) is released and main has moved, but its test version waits in calendar-notes-gitops. Start that repo's pipeline by hand once its folder is clean (see its README, Pinning an app version)."
   return 1
+}
+
+## Changelog
+
+# changelog_start: prints where the new section's commits start: the last changelog commit, or main when there is none yet.
+changelog_start() {
+  local last
+  last=$(git log -1 --format=%H --grep='^docs: changelog for ' HEAD)
+  echo "${last:-main}"
+}
+
+# write_changelog: puts a section, built by git-cliff from the commit messages since the last changelog commit, above the newest section in CHANGELOG.md. A range with no typed commit gets its heading only.
+# Use it as: write_changelog "<heading>"
+write_changelog() {
+  local heading=$1 section
+  section=$("$cliff" --config cliff.toml --unreleased --tag "$heading" "$(changelog_start)..HEAD") || return 1
+  section="${section:-## $heading}" awk '!done && /^## /{print ENVIRON["section"]; print ""; done=1} {print} END{if(!done){print ""; print ENVIRON["section"]}}' CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
+}
+
+# add_changelog: writes the section and commits it on the test branch as "docs: changelog for <version>", so main moves to that commit. Git hooks are off for the commit, so it starts no run.
+# Use it as: add_changelog "<heading>" "<version>"
+add_changelog() {
+  local heading=$1 version=$2
+  write_changelog "$heading" || return 1
+  git add CHANGELOG.md && git -c core.hooksPath=/dev/null commit --quiet --message "docs: changelog for $version" || return 1
+  echo "CHANGELOG.md has a new section: $heading."
 }
 
 # move_main: moves main forward to the current commit.
@@ -438,11 +472,13 @@ branch_check() {
   step "Check everything is committed" check_committed
   step "Check main has not moved past it" check_up_to_date
   step "Check the commit has no version yet" check_unversioned
+  step "Check the commit messages" ./scripts/commit-message.sh --range main..HEAD
 }
 
 # Use it as: run_stage "<name>" main_stage "<branch>"
 main_stage() {
   local run_branch=$1
+  step "Add the changelog section" add_changelog "web $(commit_version) ($(date +%F))" "web $(commit_version)"
   step "Move main forward" move_main
   step "Delete the test branch" drop_test_branch "$run_branch"
   step "Check calendar-notes-gitops's run is not blocked" check_not_blocked

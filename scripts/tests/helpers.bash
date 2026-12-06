@@ -8,6 +8,8 @@ load 'test_helper/bats-assert/load'
 
 # use_fakes: puts the mock tools in scripts/tests/fakes first on this test's PATH, so the script calls them instead of the real docker, trivy, curl and npm. Each call is written to a log file. The change ends with the test.
 use_fakes() {
+  # A pipeline that runs these tests passes on its own CLIFF, which names the real git-cliff, so it is cleared here.
+  unset CLIFF
   export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"
   export FAKE_LOG="$BATS_TEST_TMPDIR/calls.log"
   : > "$FAKE_LOG"
@@ -20,13 +22,16 @@ isolate_git() {
   export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.invalid
 }
 
-# make_web_repo: makes a throwaway web repo with a copy of pipeline.sh and a package.json at version 0.2.0, on main with one commit.
+# make_web_repo: makes a throwaway web repo with a copy of pipeline.sh, a mock scripts/commit-message.sh and a package.json at version 0.2.0, on main with one commit. The mock commit-message.sh records its call and passes, so the tests' own commit messages need no type. A CHANGELOG.md with only its title gives the changelog step a file to add to.
 # Use it as: make_web_repo "<folder>"
 make_web_repo() {
   local dir=$1
   git init --quiet --initial-branch=main "$dir"
   mkdir "$dir/scripts"
   cp "$BATS_TEST_DIRNAME/../pipeline.sh" "$dir/scripts/"
+  printf '#!/usr/bin/env bash\necho "commit-message.sh $*" >> "$FAKE_LOG"\n' > "$dir/scripts/commit-message.sh"
+  chmod +x "$dir/scripts/commit-message.sh"
+  printf '# Changelog\n' > "$dir/CHANGELOG.md"
   echo '{ "version": "0.2.0" }' > "$dir/package.json"
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }

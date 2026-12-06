@@ -14,6 +14,8 @@ The React app, served by nginx. It owns the seed data.
   - [Script tests](#script-tests)
   - [Starting on a test branch](#starting-on-a-test-branch)
   - [Test version](#test-version)
+- [Commit messages](#commit-messages)
+  - [Changelog](#changelog)
 - [Image](#image)
   - [Base image](#base-image)
   - [Versions](#versions)
@@ -189,11 +191,12 @@ npm run hooks:on
 
 This points git's `core.hooksPath` setting at `.githooks/`, and sets `branch.main.mergeoptions` to `--no-ff`, so a merge on `main` is refused (see below). The hooks are plain `sh` scripts, so they work wherever git does. To check that they are on, `git config --get core.hooksPath` should print `.githooks`.
 
-Changes are made on `dev`, where a commit starts nothing. When a change is ready, put it on a branch named `test/<name>`, such as `test/month-view`. Making a branch alone starts nothing, so make the test branch from `main`, then merge `dev` into it: that merge starts the run. A run that passes moves `main` forward to the tested commit, deletes the test branch and leaves the folder on `main`. A failed run keeps its branch, to look into. A merge on `main` is refused too: `branch.main.mergeoptions` set to `--no-ff` makes `git merge <branch>` on `main` always make a merge commit, which `pre-merge-commit` refuses, even when `main` is only behind. Other ways of moving `main` by hand, such as `git reset` or `git branch -f`, are not blocked, so only the pipeline should move `main`.
+Changes are made on `dev`, where a commit starts nothing. When a change is ready, put it on a branch named `test/<name>`, such as `test/month-view`. Making a branch alone starts nothing, so make the test branch from `main`, then merge `dev` into it: that merge starts the run. A run that passes commits its changelog section and moves `main` forward to that commit, right after the tested one, deletes the test branch and leaves the folder on `main`. A failed run keeps its branch, to look into. A merge on `main` is refused too: `branch.main.mergeoptions` set to `--no-ff` makes `git merge <branch>` on `main` always make a merge commit, which `pre-merge-commit` refuses, even when `main` is only behind. Other ways of moving `main` by hand, such as `git reset` or `git branch -f`, are not blocked, so only the pipeline should move `main`.
 
 | Hook | When git runs it | What it does |
 |---|---|---|
 | `pre-commit` | Before a commit | Refuses the commit when the branch is `main` |
+| `commit-msg` | After the message is written | Refuses a message without a type (see Commit messages) |
 | `pre-merge-commit` | Before a merge that makes its own commit | Refuses the merge commit when the branch is `main`. Such a merge doesn't run `pre-commit` |
 | `post-commit` | After a commit | Runs the pipeline when the branch is a test branch |
 | `post-merge` | After a merge or pull | Runs the pipeline when the branch is a test branch. A merge doesn't run `post-commit` |
@@ -203,12 +206,12 @@ Stages run fastest first, and a failing stage stops the run.
 
 | Stage | What runs | What stops the run |
 |---|---|---|
-| Branch check | Checks that the run is on a test branch, that every file is committed, that `main` has not moved since the branch began, and that the commit has no version yet | Any other branch, such as `dev`; an uncommitted or untracked file; `main` having moved, because the two changes were never tested together (bring the branch up to date with `main`, which starts a fresh run); or a commit that already has a version, such as after a run that failed once its commit was tagged (add a new commit, such as an empty one, to run again) |
+| Branch check | Checks that the run is on a test branch, that every file is committed, that `main` has not moved since the branch began, that the commit has no version yet, and that every commit on the branch has a typed message (see Commit messages) | A commit message without a type; Any other branch, such as `dev`; an uncommitted or untracked file; `main` having moved, because the two changes were never tested together (bring the branch up to date with `main`, which starts a fresh run); or a commit that already has a version, such as after a run that failed once its commit was tagged (add a new commit, such as an empty one, to run again) |
 | 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
 | 1. Quick checks | `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run audit`, `npm run test:scripts` | A badly formatted file, a type error, a lint or code analysis error, a high or critical security finding, or a failing script test or missing bats submodules. Lint warnings and lower security findings are only shown |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
 | 3. Build | `docker build --provenance=false -t calendar-notes-web:build .` and the test image, `docker build --provenance=false -f e2e.Dockerfile -t calendar-notes-web-e2e:build .`, then a Trivy scan of each. Passing images get the next version, are pushed to the registry, and their commit is tagged. The version is then sent to `calendar-notes-gitops` as a test version | A failing image build, a high or critical security finding in the web image, or one in the test image that already has a fix, a failing push, a version that the registry already has, or a test version that can't be sent, such as when the registry gives no fingerprint for the version. Only high and critical findings are shown; the image scanner in the cluster records the lower ones for running images |
-| Move main | Moves `main` forward to the tested commit, which only ever fast-forwards it, switches the folder to `main`, and deletes the test branch. Then checks that `calendar-notes-gitops`'s run on the test version wasn't blocked | `main` can't be fast-forwarded; or the test version was pinned but `calendar-notes-gitops`'s run is blocked: `main` has already moved, and the failure says to start that run by hand |
+| Move main | Adds the version's changelog section and commits it (see Changelog), then moves `main` forward to that commit, which only ever fast-forwards it, switches the folder to `main`, and deletes the test branch. Then checks that `calendar-notes-gitops`'s run on the test version wasn't blocked | `main` can't be fast-forwarded; or the test version was pinned but `calendar-notes-gitops`'s run is blocked: `main` has already moved, and the failure says to start that run by hand |
 
 Stage 3 needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo. The first scan downloads Trivy's list of known problems, so it takes longer.
 
@@ -237,6 +240,30 @@ git -C <gitops-dir> branch --list 'test/*'
 ```
 
 The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
+
+## Commit messages
+
+Every commit message follows [Conventional Commits](https://www.conventionalcommits.org/): a type, then `: ` and a short summary, such as `feat: add the week view`. A scope in brackets and a `!` for a breaking change are optional, such as `fix(form): keep the date on edit` or `feat!: drop the old storage`. Only the first line is checked; the body below it is free.
+
+| Type | Use it for | Changelog heading |
+|---|---|---|
+| `fix(security)` | A security fix | Security |
+| `feat` | A new feature | Added |
+| `fix` | A bug fix | Fixed |
+| `refactor`, `perf` | A code change that adds no feature and fixes no bug, or one that makes it faster | Changed |
+| `docs`, `test`, `ci`, `chore`, `build`, `style`, `revert` | Docs, tests, the pipeline and other upkeep | Other |
+
+`scripts/commit-message.sh` holds the rule. The `commit-msg` hook refuses a message without a type as you commit, and the pipeline's branch check refuses a test branch holding one, which also catches commits made with the hooks off. Git's own merge messages, which start with `Merge `, are let through. To check a branch before its run: `./scripts/commit-message.sh --range main..HEAD`.
+
+### Changelog
+
+`CHANGELOG.md` gets a section for each passed run, named after its version, such as `web 1.0.2 (2026-12-06)`, newest first. The pipeline writes it as its last step before `main` moves: [git-cliff](https://git-cliff.org/) builds it from the commit messages since the last changelog commit, grouped under the headings above, as `cliff.toml` sets out. The pipeline commits it as `docs: changelog for <name>` with the hooks off, so it starts no run, and `main` then moves forward to that commit, right after the tested one. A failed run adds no section.
+
+The pipeline needs git-cliff 2.14 or later. Download it from its [releases page](https://github.com/orhun/git-cliff/releases) and point this copy at it once; the setting stays in `.git/config`, which is never committed:
+```sh
+git config pipeline.gitCliff <tools-dir>/git-cliff
+```
+A run started by a hook takes `CLIFF` from that setting when it is not already set. Without either, the pipeline uses the git-cliff on the PATH.
 
 ## Image
 The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
