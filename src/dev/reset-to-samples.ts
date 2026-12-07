@@ -1,4 +1,4 @@
-import { EventStore } from '../data/event-store';
+import { type EventStore } from '../data/event-store';
 import { sampleEvents } from './sample-events';
 
 export async function resetToSamples(

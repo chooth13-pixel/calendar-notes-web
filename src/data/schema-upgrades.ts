@@ -1,4 +1,4 @@
-import { CalendarEvent } from './event-store';
+import { type CalendarEvent } from './event-store';
 
 type SchemaStep = (event: object) => object;
 

@@ -20,8 +20,12 @@ export function SeedPanel({ store }: { store: EventStore }) {
 
   return (
     <aside>
-      <p>Stored events: {count}</p>
-      <button type="button" onClick={() => void reset()}>
+      <span className="pe-8">Stored events: {count}</span>
+      <button
+        className={`p-2 rounded-full border-2 hover:bg-orange-600 border-orange-300 hover:border-transparent hover:text-white text-orange-500`}
+        type="button"
+        onClick={() => void reset()}
+      >
         Reset to samples
       </button>
     </aside>

@@ -10,6 +10,7 @@ The React app, served by nginx. It owns the seed data.
   - [Schema version](#schema-version)
   - [Persistent storage](#persistent-storage)
   - [Seed data](#seed-data)
+- [Screens](#screens)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
   - [Starting on a test branch](#starting-on-a-test-branch)
@@ -130,7 +131,7 @@ By default a browser may clear a site's storage, IndexedDB included, when disk s
 - The answer shows once in the browser console: `Storage: persistent`, `Storage: best-effort` (the browser said no or failed) or `Storage: unsupported` (the browser can't do it). The app works the same in all three cases.
 
 ### Seed data
-The dev server (`npm run dev`) shows a small panel at the bottom of the page, with a count of stored events and a **Reset to samples** button. The button removes every stored event, then saves a sample set dated in the current month: a holiday, events with colours, and a day with more than 3 events, so a month view can show its overflow. The code is in `src/dev/`:
+The dev server (`npm run dev`) shows a small panel at the bottom of the page, with a count of stored events and a **Reset to samples** button. The button removes every stored event, then saves a sample set dated in the current month: a holiday, events with colours, and a day with more than 3 events, so a month view can show its overflow. Several of them, a holiday and a long title among them, fall on today, so the day view the app opens on has cards to show. After a reset, reload the page: the panel writes to the store directly, so the screens don't know the events changed. The code is in `src/dev/`:
 
 | File | What it holds |
 |---|---|
@@ -140,6 +141,21 @@ The dev server (`npm run dev`) shows a small panel at the bottom of the page, wi
 | `mount-seed-panel.tsx` | Opens the store and shows the panel in its own root, outside the app |
 
 `main.tsx` loads the panel only when `import.meta.env.DEV` is true. A real build (`npm run build`) replaces that with `false` and drops the seed code altogether, so the deployed app has no seed controls; an end-to-end test checks that on every run.
+
+## Screens
+The screens are React components, styled with [Tailwind CSS](https://tailwindcss.com) (version 4, through its Vite plugin; `src/index.css` loads it). The app opens on the day view, showing today.
+
+`main.tsx` waits for `openEventStore()`, then hands the store to `App`, which wraps the screens in two providers: TanStack Query's, which loads events and keeps them in a cache, and `EventStoreContext`, which gives every screen the store. If the store can't open, start-up stops with the error in the console.
+
+| Folder | What it holds |
+|---|---|
+| `src/views/` | The screens: `DayView`, one column of event cards for a date, headed by the date, and `EventCard`, one event with its colour strip and a "Holiday" label on holidays |
+| `src/hooks/` | `EventStoreContext` with `useEventStore()`, and `useDayEventsFor(date)`, which loads a date's events through TanStack Query under the key `['events', date]`. They live outside `src/data/`, so the data layer stays free of React |
+| `src/dates/` | `today()`, the browser's local date as `YYYY-MM-DD`. It never uses UTC, so the date doesn't change early or late in zones away from UTC |
+
+Dates are calendar days, held as `YYYY-MM-DD` text. To show one, read it with date-fns `parseISO`, which reads a date-only string as a local date, and format it with date-fns `format`, which gives the same text in every browser. `new Date('YYYY-MM-DD')` reads the string as UTC, and `Intl.DateTimeFormat` output differs between browsers and Node.
+
+An event's colour is set with an inline style, not a class name: Tailwind keeps only the class names it finds written out in full, so a name pieced together at run time gets no style.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see Starting on a test branch). It can also be run by hand from the root of this repo, on a test branch:
