@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.5 (2026-12-08)
+
+### Added
+
+- Move main only when the integration tests pass
+
 ## web 1.0.4 (2026-12-08)
 
 ### Other
