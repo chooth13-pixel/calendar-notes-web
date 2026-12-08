@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # The calendar-notes-web pipeline. Stages run fastest first, and a failing stage stops the run.
-# It runs only on a test branch, and main moves forward only when a run passes, so main holds only changes whose run passed.
+# It runs only on a test branch, and main moves forward only when a run passes, so main holds only changes whose run passed. A version whose end-to-end tests fail in calendar-notes-gitops fails this run too, so main never holds it.
 #
 #   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, the commit has no version yet, and every commit on the branch has a typed message (scripts/commit-message.sh).
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests, which fail when bats is missing.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
-#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it. Only the latest build of each image is kept on this machine.
-#   Move main:                a CHANGELOG.md section for the version is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit, right after the tagged one, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed.
+#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it, and calendar-notes-gitops's pipeline runs on it. Only the latest build of each image is kept on this machine. When that pipeline's end-to-end tests fail, the run fails here, so main stays where it was and the test branch is kept.
+#   Move main:                a CHANGELOG.md section for the version is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit, right after the tagged one, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed. When that pipeline failed outside its end-to-end tests, such as on a stopped cluster, the run also ends with a failure after main has moved, so the untested version is not missed.
 #
 # Its script conventions are in SCRIPTS.md.
 
@@ -230,6 +230,10 @@ readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 # A file whose presence means the test version was pinned but calendar-notes-gitops's pipeline is blocked. It lives in the system's temp folder, named after this run, so it lasts only as long as the run.
 readonly blocked_mark="${TMPDIR:-/tmp}/calendar-notes-web-blocked-$"
 
+# Files whose presence means calendar-notes-gitops's pipeline ran on the test version and failed: in its end-to-end tests, or in any other way, such as a stopped cluster. Like blocked_mark, each lasts only as long as the run.
+readonly tests_failed_mark="${TMPDIR:-/tmp}/calendar-notes-web-tests-failed-$$"
+readonly gitops_failed_mark="${TMPDIR:-/tmp}/calendar-notes-web-gitops-failed-$$"
+
 # mark_blocked: notes that the test version was pinned but calendar-notes-gitops's pipeline is blocked, for check_not_blocked at the end of the run.
 # Use it as: mark_blocked "<version>"
 mark_blocked() {
@@ -239,13 +243,17 @@ mark_blocked() {
 }
 
 # send_test_version: hands this app's name, the version, the web image's registry fingerprint and the image lines to calendar-notes-gitops's pin.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline. Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
-# The pipeline in calendar-notes-gitops runs inside the call, and its result does not change this one. A pin that can't be made leaves nothing behind there.
+# The pipeline in calendar-notes-gitops runs inside the call. pin.sh ends with 3 when its end-to-end tests failed, noted for check_tests_passed, which stops this run before main moves, and with 4 when it failed in any other way, such as on a stopped cluster, noted for check_gitops_passed, which fails this run once main has moved, as for a blocked run. A pin that can't be made leaves nothing behind there.
 # Use it as: send_test_version "<version>" "<image lines>" "<fingerprint>"
 # pin.sh ends with 2 when the test version is pinned but its calendar-notes-gitops pipeline is blocked, such as when that folder has uncommitted changes: the hand-off is made, so this run goes on and moves main, then ends with a failure (see check_not_blocked), so the waiting run is not missed.
 send_test_version() {
   local version=$1 note=$2 fingerprint=$3
   "$gitops_repo/scripts/pin.sh" "$app_name" "$version" "$fingerprint" "$note" && return 0
-  [ $? -eq 2 ] && mark_blocked "$version" && return 0
+  case $? in
+    2) mark_blocked "$version" && return 0 ;;
+    3) : > "$tests_failed_mark" && return 0 ;;
+    4) : > "$gitops_failed_mark" && return 0 ;;
+  esac
   echo "The test version was not sent. Version $version is in the registry, and a new test version needs a new commit."
   return 1
 }
@@ -398,6 +406,27 @@ finish_release() {
   step "Send the test version" send_test_version "$version" "$note" "$fingerprint"
   step "Keep only the latest local images" tidy_both "$version" "$previous" "$previous_test"
   printf '\n%s\n' "Version $version is in the registry, with its test image, and its test version is in calendar-notes-gitops."
+  step "Check the end-to-end tests passed in calendar-notes-gitops" check_tests_passed "$version"
+}
+
+# check_tests_passed: fails when calendar-notes-gitops's end-to-end tests failed on this version, so main stays where it was and never holds a version that failed them. The test branch is kept, and a fix needs a new commit.
+# "trap - EXIT" turns off drop_failed_build first, because these images were sent on; calendar-notes-gitops's image cleanup removes them from the registry.
+# Use it as: check_tests_passed "<version>"
+check_tests_passed() {
+  local version=$1
+  [ -e "$tests_failed_mark" ] || return 0
+  rm -f "$tests_failed_mark" && trap - EXIT
+  echo "The integration tests failed: version $version failed its end-to-end tests in calendar-notes-gitops, so main stays where it was. Fix it with a new commit."
+  return 1
+}
+
+# check_gitops_passed: fails when calendar-notes-gitops's pipeline failed outside its end-to-end tests, such as on a stopped cluster, so the run ends red after main has moved, and the untested version is not missed.
+# "trap - EXIT" turns off drop_failed_build first, because these images were sent on and stay.
+check_gitops_passed() {
+  [ -e "$gitops_failed_mark" ] || return 0
+  rm -f "$gitops_failed_mark" && trap - EXIT
+  echo "Version $(released_version) is released and main has moved, but calendar-notes-gitops's pipeline failed outside its end-to-end tests (see its WARNING line above). Once the cause is fixed, start that repo's pipeline by hand on its kept test branch (see its README, Pinning an app version)."
+  return 1
 }
 
 # fetch_fingerprint: asks the registry for one image's fingerprint, shows it, and prints only the fingerprint. What it shows goes to stderr (">&2"), so a caller that captures the output gets just the fingerprint.
@@ -482,6 +511,7 @@ main_stage() {
   step "Move main forward" move_main
   step "Delete the test branch" drop_test_branch "$run_branch"
   step "Check calendar-notes-gitops's run is not blocked" check_not_blocked
+  step "Check calendar-notes-gitops's run did not fail" check_gitops_passed
 }
 
 # check_stages: runs the checks and tests, before anything is built.

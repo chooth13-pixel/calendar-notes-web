@@ -174,7 +174,7 @@ setup() {
   assert_success
 }
 
-# Feature: Main moves only after a pass
+# Feature: Main moves forward
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline passed
@@ -203,6 +203,61 @@ setup() {
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline runs
+# AND pin.sh pins the test version
+# AND its gitops pipeline is blocked
+# THEN it fails with a warning
+# AND main moves forward to the changelog commit after the tested commit
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and pin.sh pins the test version and its gitops pipeline is blocked, then it fails with a warning and main moves forward to the changelog commit after the tested commit" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  set_branch test/change
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+  export FAKE_PIN_RESULT=2
+  local tested
+  tested=$(git -C "$WEB" rev-parse HEAD)
+
+  # Act
+  run "$WEB/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial 'WARNING: test version 0.2.1 is pinned in calendar-notes-gitops, but its pipeline is blocked'
+  assert_output --partial 'Version 0.2.1 is released and main has moved, but its test version waits in calendar-notes-gitops.'
+  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
+}
+
+# GIVEN a new commit after v0.2.0 on a test branch
+# WHEN the pipeline runs
+# AND gitops's pipeline fails outside its end-to-end tests
+# THEN it fails, saying to start gitops's run by hand
+# AND main moves forward to the changelog commit after the tested commit
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's pipeline fails outside its end-to-end tests, then it fails, saying to start gitops's run by hand and main moves forward to the changelog commit after the tested commit" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  set_branch test/change
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+  export FAKE_PIN_RESULT=4
+  local tested
+  tested=$(git -C "$WEB" rev-parse HEAD)
+
+  # Act
+  run "$WEB/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial "Version 0.2.1 is released and main has moved, but calendar-notes-gitops's pipeline failed outside its end-to-end tests"
+  assert_output --partial "start that repo's pipeline by hand"
+  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
+}
+
+# Feature: Main stays
+
+# GIVEN a new commit after v0.2.0 on a test branch
+# WHEN the pipeline runs
 # AND pin.sh fails
 # THEN main stays where it was
 # AND the test branch is kept
@@ -228,29 +283,29 @@ setup() {
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline runs
-# AND pin.sh pins the test version
-# AND its gitops pipeline is blocked
-# THEN it fails with a warning
-# AND main moves forward to the changelog commit after the tested commit
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and pin.sh pins the test version and its gitops pipeline is blocked, then it fails with a warning and main moves forward to the changelog commit after the tested commit" {
+# AND gitops's end-to-end tests fail on the test version
+# THEN it fails, saying the integration tests failed
+# AND main stays where it was
+# AND the test branch is kept
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's end-to-end tests fail on the test version, then it fails, saying the integration tests failed and main stays where it was and the test branch is kept" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
   set_branch test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
-  export FAKE_PIN_RESULT=2
-  local tested
-  tested=$(git -C "$WEB" rev-parse HEAD)
+  export FAKE_PIN_RESULT=3
+  local before
+  before=$(git -C "$WEB" rev-parse main)
 
   # Act
   run "$WEB/scripts/pipeline.sh"
 
   # Assert
   assert_failure
-  assert_output --partial 'WARNING: test version 0.2.1 is pinned in calendar-notes-gitops, but its pipeline is blocked'
-  assert_output --partial 'Version 0.2.1 is released and main has moved, but its test version waits in calendar-notes-gitops.'
-  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
+  assert_output --partial 'The integration tests failed: version 0.2.1 failed its end-to-end tests in calendar-notes-gitops, so main stays where it was.'
+  assert_equal "$(git -C "$WEB" rev-parse main)" "$before"
+  assert_equal "$(git -C "$WEB" branch --show-current)" "test/change"
 }
 
 # Feature: Branch check
