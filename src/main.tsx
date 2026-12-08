@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { requestPersistentStorage } from './data/persistent-storage';
 import { openEventStore } from './data/open-event-store';
+import { BrowserRouter } from 'react-router';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -24,6 +25,8 @@ const store = await openEventStore();
 
 createRoot(root).render(
   <StrictMode>
-    <App store={store} />
+    <BrowserRouter>
+      <App store={store} />
+    </BrowserRouter>
   </StrictMode>,
 );

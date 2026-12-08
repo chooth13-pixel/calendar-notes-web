@@ -1,31 +1,41 @@
+import { addDays, parseISO } from 'date-fns';
 import type { NewEvent } from '../data/event-store';
+import { dateString } from '../dates/today';
+import { mondayOf } from '../dates/week';
 
 export function sampleEvents(today: Date): NewEvent[] {
-  const year = today.getFullYear();
-  const monthNumber = String(today.getMonth() + 1).padStart(2, '0');
-  const month = `${year}-${monthNumber}`;
-  const day = (n: number) => `${month}-${String(n).padStart(2, '0')}`;
-
-  return [
-    { title: 'Public Holiday', date: day(1), isHoliday: true, color: 'pink' },
-    { title: 'Lunch', date: day(today.getDate()), color: 'blue' },
-    { title: 'Team stand-up', date: day(3) },
-    { title: 'Meeting', date: day(today.getDate()) },
-    { title: 'Coffee', date: day(today.getDate()) },
-    { title: 'Lunch', date: day(today.getDate()) },
-    {
-      title: 'Founders Day',
-      date: day(today.getDate()),
-      isHoliday: true,
-      color: 'orange',
-    },
-    { title: 'Dentist', date: day(today.getDate()), color: 'green' },
+  const monday = parseISO(mondayOf(dateString(today)));
+  const events: Omit<NewEvent, 'date'>[] = [
+    { title: 'Public Holiday', isHoliday: true, color: 'pink' },
+    { title: 'Lunch', color: 'blue' },
+    { title: 'Lunch', color: 'blue' },
+    { title: 'Lunch', color: 'blue' },
+    { title: 'Dinner', color: 'blue' },
+    { title: 'Dinner', color: 'blue' },
+    { title: 'Dinner', color: 'blue' },
+    { title: 'Breakfast', color: 'blue' },
+    { title: 'Breakfast', color: 'blue' },
+    { title: 'Breakfast', color: 'blue' },
+    { title: 'Team stand-up' },
+    { title: 'Meeting' },
+    { title: 'Meeting' },
+    { title: 'Meeting' },
+    { title: 'Work' },
+    { title: 'Work' },
+    { title: 'Work' },
+    { title: 'Coffee' },
+    { title: 'Lunch' },
+    { title: 'Founders Day', isHoliday: true, color: 'orange' },
+    { title: 'Dentist', color: 'green' },
     {
       title:
         'Quarterly planning with the whole team, followed by dinner near the station',
-      date: day(today.getDate()),
       color: 'purple',
     },
-    { title: 'Call Mum', date: day(today.getDate()) },
+    { title: 'Call Mum' },
   ];
+  return events.map((event, index) => ({
+    ...event,
+    date: dateString(addDays(monday, index % 7)),
+  }));
 }

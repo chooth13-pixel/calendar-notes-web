@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEventStore } from '../hooks/event-store-context';
 
-export function useDayEventsFor(date: string) {
+export const useDayEventsFor = (date: string) => {
   const store = useEventStore();
   return useQuery({
     queryKey: ['events', date],
@@ -10,4 +10,4 @@ export function useDayEventsFor(date: string) {
       return events.filter((event) => event.date === date);
     },
   });
-}
+};

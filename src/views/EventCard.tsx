@@ -6,7 +6,7 @@ export const EventCard = ({ event }: { event: CalendarEvent }) => {
   return (
     <article
       aria-labelledby={id}
-      className={`rounded border border-l-4 border-gray-200 border-l-gray-400 p-2 ${
+      className={`rounded border border-l-8 border-gray-200 border-l-gray-400 p-2 ${
         event.isHoliday ? 'bg-amber-50' : 'bg-white'
       }`}
       // Inline, because Tailwind only keeps class names written out in full, and an event's colour is only known at run time.

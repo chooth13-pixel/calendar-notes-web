@@ -131,11 +131,11 @@ By default a browser may clear a site's storage, IndexedDB included, when disk s
 - The answer shows once in the browser console: `Storage: persistent`, `Storage: best-effort` (the browser said no or failed) or `Storage: unsupported` (the browser can't do it). The app works the same in all three cases.
 
 ### Seed data
-The dev server (`npm run dev`) shows a small panel at the bottom of the page, with a count of stored events and a **Reset to samples** button. The button removes every stored event, then saves a sample set dated in the current month: a holiday, events with colours, and a day with more than 3 events, so a month view can show its overflow. Several of them, a holiday and a long title among them, fall on today, so the day view the app opens on has cards to show. After a reset, reload the page: the panel writes to the store directly, so the screens don't know the events changed. The code is in `src/dev/`:
+The dev server (`npm run dev`) shows a small panel at the bottom of the page, with a count of stored events and a **Reset to samples** button. The button removes every stored event, then saves a sample set spread over the current week, Monday to Sunday: holidays, events with colours, a long title, and 3 or 4 events on each day, so every column of the week view and the day view the app opens on have cards to show, and a month view can show its overflow. Each event's day comes from its place in the list, so the same date always gives the same set. After a reset, reload the page: the panel writes to the store directly, so the screens don't know the events changed. The code is in `src/dev/`:
 
 | File | What it holds |
 |---|---|
-| `sample-events.ts` | `sampleEvents(today)`, the sample set for the month of `today` |
+| `sample-events.ts` | `sampleEvents(today)`, the sample set for the week of `today` |
 | `reset-to-samples.ts` | `resetToSamples(store, today)`, which clears the store and saves the samples |
 | `SeedPanel.tsx` | The panel, given the store to show and reset |
 | `mount-seed-panel.tsx` | Opens the store and shows the panel in its own root, outside the app |
@@ -143,15 +143,22 @@ The dev server (`npm run dev`) shows a small panel at the bottom of the page, wi
 `main.tsx` loads the panel only when `import.meta.env.DEV` is true. A real build (`npm run build`) replaces that with `false` and drops the seed code altogether, so the deployed app has no seed controls; an end-to-end test checks that on every run.
 
 ## Screens
-The screens are React components, styled with [Tailwind CSS](https://tailwindcss.com) (version 4, through its Vite plugin; `src/index.css` loads it). The app opens on the day view, showing today.
+The screens are React components, styled with [Tailwind CSS](https://tailwindcss.com) (version 4, through its Vite plugin; `src/index.css` loads it). Each screen has its own address, with the shown date in it, so the back button and bookmarks keep the date:
 
-`main.tsx` waits for `openEventStore()`, then hands the store to `App`, which wraps the screens in two providers: TanStack Query's, which loads events and keeps them in a cache, and `EventStoreContext`, which gives every screen the store. If the store can't open, start-up stops with the error in the console.
+| Address | Screen |
+|---|---|
+| `/` | Goes to `/day/<today>` |
+| `/day/<date>` | The day view for that date |
+| `/week` | Goes to `/week/<today>` |
+| `/week/<date>` | The week view for the week that holds that date, Monday to Sunday |
+
+`main.tsx` waits for `openEventStore()`, then hands the store to `App` inside [React Router](https://reactrouter.com)'s `BrowserRouter`. `App` holds the routes and wraps the screens in two providers: TanStack Query's, which loads events and keeps them in a cache, and `EventStoreContext`, which gives every screen the store. The router sits in `main.tsx`, so a test can open `App` at any address with React Router's `MemoryRouter`. The web server sends every address to the app (`try_files` in `nginx.conf`), so a reload or a bookmark opens the right screen. If the store can't open, start-up stops with the error in the console.
 
 | Folder | What it holds |
 |---|---|
-| `src/views/` | The screens: `DayView`, one column of event cards for a date, headed by the date, and `EventCard`, one event with its colour strip and a "Holiday" label on holidays |
-| `src/hooks/` | `EventStoreContext` with `useEventStore()`, and `useDayEventsFor(date)`, which loads a date's events through TanStack Query under the key `['events', date]`. They live outside `src/data/`, so the data layer stays free of React |
-| `src/dates/` | `today()`, the browser's local date as `YYYY-MM-DD`. It never uses UTC, so the date doesn't change early or late in zones away from UTC |
+| `src/views/` | The screens: `DayView`, one column of event cards for a date, headed by the date; `WeekView`, 7 equal columns, Monday to Sunday, each headed like "Mon 7 Dec", with today's column marked (`aria-current="date"`, which also gives it its background); and `EventCard`, one event with its colour strip and a "Holiday" label on holidays. The week keeps a minimum width, so a narrow screen scrolls sideways |
+| `src/hooks/` | `EventStoreContext` with `useEventStore()`, `useDayEventsFor(date)`, which loads a date's events through TanStack Query under the key `['events', date]`, and `useWeekEventsFor(date)`, which reads the store once and groups the week's events by day under `['events', 'week', <Monday>]`. Every key starts with `'events'`, so refreshing that one key reloads every screen, and the week's key never clashes with a day's. They live outside `src/data/`, so the data layer stays free of React |
+| `src/dates/` | `today()`, the browser's local date as `YYYY-MM-DD`, and `mondayOf(date)` and `weekDays(monday)`, a date's week from Monday to Sunday. They never use UTC, so a date doesn't change early or late in zones away from UTC, and they count whole calendar days, so a clock change never moves one |
 
 Dates are calendar days, held as `YYYY-MM-DD` text. To show one, read it with date-fns `parseISO`, which reads a date-only string as a local date, and format it with date-fns `format`, which gives the same text in every browser. `new Date('YYYY-MM-DD')` reads the string as UTC, and `Intl.DateTimeFormat` output differs between browsers and Node.
 

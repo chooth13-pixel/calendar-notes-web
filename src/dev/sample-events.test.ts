@@ -4,19 +4,28 @@ import { sampleEvents } from './sample-events';
 const today = new Date(2027, 1, 10);
 
 describe('sampleEvents', () => {
-  it(`GIVEN today is 10 February 2027
+  // A week across the year end, so a sample set tied to the month or year would fail.
+  it(`GIVEN today is Thursday 31 December 2026
     WHEN the sample events are made
-    THEN every event falls in February 2027`, () => {
-    // Arrange: today is set above.
+    THEN every day of its week, Monday 28 December to Sunday 3 January, has events, and no event falls outside it`, () => {
+    // Arrange
+    const yearEnd = new Date(2026, 11, 31);
 
     // Act
-    const events = sampleEvents(today);
+    const events = sampleEvents(yearEnd);
 
     // Assert
-    expect(events.length).toBeGreaterThan(0);
-    for (const event of events) {
-      expect(event.date).toMatch(/^2027-02-(0[1-9]|1\d|2[0-8])$/);
-    }
+    expect(new Set(events.map((event) => event.date))).toEqual(
+      new Set([
+        '2026-12-28',
+        '2026-12-29',
+        '2026-12-30',
+        '2026-12-31',
+        '2027-01-01',
+        '2027-01-02',
+        '2027-01-03',
+      ]),
+    );
   });
 
   it(`GIVEN today is 10 February 2027
