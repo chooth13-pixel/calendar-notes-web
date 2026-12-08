@@ -12,7 +12,7 @@ export const DayView = ({ date }: { date: string }) => {
         id={id}
         className={`font-serif font-medium text-lg p-2 flex justify-center text-orange-800`}
       >
-        {format(parseISO(date), 'EEEE d MMMM yyyy')}
+        {format(parseISO(date), 'EEE d MMM')}
       </h2>
       <ul className="flex flex-col gap-2">
         {events.map((event) => (

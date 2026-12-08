@@ -5,6 +5,7 @@ import { EventStoreContext } from './hooks/event-store-context';
 import { today } from './dates/today';
 import { Routes, Route, useParams, Navigate } from 'react-router';
 import { WeekView } from './views/WeekView';
+import { Frame } from './views/Frame';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -25,16 +26,18 @@ export default function App({ store }: { store: EventStore }) {
     <QueryClientProvider client={queryClient}>
       <EventStoreContext.Provider value={store}>
         <Routes>
+          <Route element={<Frame />}>
+            <Route path="/day/:date" element={<DayPage />} />
+            <Route path="/week/:date" element={<WeekPage />} />
+          </Route>
           <Route
             path="/"
             element={<Navigate replace to={`/day/${today()}`} />}
           />
-          <Route path="/day/:date" element={<DayPage />} />
           <Route
             path="/week"
             element={<Navigate replace to={`/week/${today()}`} />}
           />
-          <Route path="/week/:date" element={<WeekPage />} />
         </Routes>
       </EventStoreContext.Provider>
     </QueryClientProvider>

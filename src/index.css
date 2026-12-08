@@ -1,1 +1,4 @@
 @import 'tailwindcss';
+@theme {
+  --color-golden: rgb(255, 214, 42);
+}

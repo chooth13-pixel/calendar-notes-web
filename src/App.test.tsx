@@ -1,6 +1,12 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IndexedDbEventStore } from './data/indexeddb-event-store';
@@ -97,5 +103,88 @@ describe('App', () => {
       await screen.findByRole('region', { name: 'Mon 28 Dec' }),
     ).toBeDefined();
     expect(screen.getByRole('region', { name: 'Sun 3 Jan' })).toBeDefined();
+  });
+});
+
+describe('App frame', () => {
+  beforeEach(() => {
+    // A fresh database per test, so no test sees another test's events.
+    globalThis.indexedDB = new IDBFactory();
+    // Only the clock is faked, so the store's and Testing Library's own timers still run.
+    vi.useFakeTimers({
+      now: new Date('2026-12-07T10:00:00'),
+      toFake: ['Date'],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  it.each([
+    ['day', '/day/2026-12-09', 'Wednesday 9 December 2026'],
+    ['week', '/week/2026-12-09', '7 – 13 Dec 2026'],
+  ])(
+    `GIVEN the %s view at %s
+    WHEN the app opens
+    THEN the toolbar shows as the page's header, headed "%s", above the main area holding the view`,
+    async (_view, at, label) => {
+      await openAt(at);
+
+      const header = screen.getByRole('banner');
+      const main = screen.getByRole('main');
+      expect(
+        within(header).getByRole('heading', { level: 1, name: label }),
+      ).toBeDefined();
+      expect(
+        await within(main).findByRole('region', { name: 'Wed 9 Dec' }),
+      ).toBeDefined();
+      expect(
+        header.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
+  it(`GIVEN the week view on 2026-12-09
+    WHEN Next week is clicked
+    THEN the address and the view move to the next week, Monday 14 to Sunday 20 December`, async () => {
+    await openAt('/week/2026-12-09');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Next week' }));
+
+    expect(address().textContent).toBe('/week/2026-12-16');
+    expect(
+      screen.getByRole('heading', { level: 1, name: '14 – 20 Dec 2026' }),
+    ).toBeDefined();
+    expect(
+      await screen.findByRole('region', { name: 'Mon 14 Dec' }),
+    ).toBeDefined();
+  });
+
+  it(`GIVEN the day view on 2026-12-09
+    WHEN the Week tab is clicked
+    THEN the week view shows the week that holds 2026-12-09`, async () => {
+    await openAt('/day/2026-12-09');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Week' }));
+
+    expect(address().textContent).toBe('/week/2026-12-09');
+    expect(
+      await screen.findByRole('region', { name: 'Mon 7 Dec' }),
+    ).toBeDefined();
+  });
+
+  it(`GIVEN today is Monday 2026-12-07 and the week view on 2026-12-16
+    WHEN Today is clicked
+    THEN the week view moves to today's week`, async () => {
+    await openAt('/week/2026-12-16');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Today' }));
+
+    expect(address().textContent).toBe('/week/2026-12-07');
+    expect(
+      await screen.findByRole('region', { name: 'Mon 7 Dec' }),
+    ).toBeDefined();
   });
 });

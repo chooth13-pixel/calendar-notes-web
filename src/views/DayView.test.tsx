@@ -64,4 +64,16 @@ describe('DayView', () => {
     const column = await screen.findByRole('list');
     expect(within(column).queryAllByRole('article')).toHaveLength(0);
   });
+
+  it(`GIVEN the toolbar already shows the full date as the page's heading
+    WHEN the day view shows 2026-12-09
+    THEN its column is headed by the short day name and date, like the week's columns`, async () => {
+    const store = await IndexedDbEventStore.open();
+
+    showDay(store, '2026-12-09');
+
+    expect(
+      await screen.findByRole('region', { name: 'Wed 9 Dec' }),
+    ).toBeDefined();
+  });
 });
