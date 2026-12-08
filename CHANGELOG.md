@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.4 (2026-12-08)
+
+### Other
+
+- Check the day view in the end-to-end tests (test)
+
 ## web 1.0.3 (2026-12-07)
 
 ### Added
