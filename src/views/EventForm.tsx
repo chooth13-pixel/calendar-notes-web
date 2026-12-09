@@ -1,7 +1,8 @@
 import { format, parseISO } from 'date-fns';
-import { useEffect, useId, useRef, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { CalendarEvent, NewEvent } from '../data/event-store';
 import { useAddEvent } from '../hooks/use-add-event';
+import { useDeleteEvent } from '../hooks/use-delete-event';
 import { useUpdateEvent } from '../hooks/use-update-event';
 
 export const EVENT_COLORS = [
@@ -43,6 +44,8 @@ export const EventForm = ({
   const headingId = useId();
   const addEvent = useAddEvent();
   const updateEvent = useUpdateEvent();
+  const deleteEvent = useDeleteEvent();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -60,6 +63,12 @@ export const EventForm = ({
     } else {
       await addEvent.mutateAsync(fields);
     }
+    dialog.current?.close();
+  };
+
+  const remove = async () => {
+    if (!event) return;
+    await deleteEvent.mutateAsync(event.id);
     dialog.current?.close();
   };
 
@@ -132,22 +141,52 @@ export const EventForm = ({
           />
           Holiday
         </label>
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => dialog.current?.close()}
-            className="rounded border border-gray-300 px-3 py-1"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={addEvent.isPending || updateEvent.isPending}
-            className="rounded bg-orange-800 px-3 py-1 text-white"
-          >
-            Save
-          </button>
-        </div>
+        {confirmingDelete ? (
+          <div className="flex items-center justify-end gap-2">
+            <p className="mr-auto">Delete this event?</p>
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(false)}
+              className="rounded border border-gray-300 px-3 py-1"
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              onClick={remove}
+              disabled={deleteEvent.isPending}
+              className="rounded bg-red-700 px-3 py-1 text-white"
+            >
+              Delete
+            </button>
+          </div>
+        ) : (
+          <div className="flex justify-end gap-2">
+            {event && (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="mr-auto rounded border border-red-700 px-3 py-1 text-red-700"
+              >
+                Delete
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => dialog.current?.close()}
+              className="rounded border border-gray-300 px-3 py-1"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={addEvent.isPending || updateEvent.isPending}
+              className="rounded bg-orange-800 px-3 py-1 text-white"
+            >
+              Save
+            </button>
+          </div>
+        )}
       </form>
     </dialog>
   );

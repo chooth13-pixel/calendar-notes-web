@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -310,6 +311,44 @@ describe('WeekView', () => {
           name: 'Doctor',
         }),
       ).toBeDefined();
+    });
+  });
+
+  describe('deleting an event', () => {
+    const form = () => screen.getByRole('dialog');
+    const deleteThroughForm = async (title: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: title }));
+      fireEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Delete',
+        }),
+      );
+      fireEvent.click(within(form()).getByRole('button', { name: 'Delete' }));
+    };
+
+    it(`GIVEN the week of 2026-12-09, with two events on Wednesday
+      WHEN the user deletes one through its edit form
+      THEN the form closes
+      AND only that card is gone from Wednesday's column at once`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Dentist', date: '2026-12-09' });
+      await store.add({ title: 'Team lunch', date: '2026-12-09' });
+      showWeek(store, '2026-12-09');
+
+      // Act
+      await deleteThroughForm('Dentist');
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.queryByRole('article', { name: 'Dentist' })).toBeNull(),
+      );
+      expect(
+        within(column('Wed 9 Dec')).getByRole('article', {
+          name: 'Team lunch',
+        }),
+      ).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
 });

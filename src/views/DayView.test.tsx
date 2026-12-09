@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -165,6 +166,32 @@ describe('DayView', () => {
       expect(
         (within(opened).getByLabelText('Title') as HTMLInputElement).value,
       ).toBe('Team lunch');
+    });
+  });
+
+  describe('deleting an event', () => {
+    it(`GIVEN the day view of 2026-12-07, with two events on that day
+      WHEN the user deletes one through its edit form
+      THEN the form closes
+      AND only that card is gone at once`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Dentist', date: '2026-12-07' });
+      await store.add({ title: 'Team lunch', date: '2026-12-07' });
+      showDay(store, '2026-12-07');
+      fireEvent.click(await screen.findByRole('button', { name: 'Dentist' }));
+      const form = await screen.findByRole('dialog');
+      fireEvent.click(within(form).getByRole('button', { name: 'Delete' }));
+
+      // Act
+      fireEvent.click(within(form).getByRole('button', { name: 'Delete' }));
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.queryByRole('article', { name: 'Dentist' })).toBeNull(),
+      );
+      expect(screen.getByRole('article', { name: 'Team lunch' })).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
 });

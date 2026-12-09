@@ -214,4 +214,101 @@ describe('EventForm', () => {
       },
     );
   });
+
+  describe('deleting an event', () => {
+    const button = (name: string) =>
+      within(form()).getByRole('button', { name });
+
+    it(`GIVEN the add form
+      WHEN it opens
+      THEN it has no Delete button`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+
+      // Act
+      showForm(store, vi.fn());
+
+      // Assert
+      expect(
+        within(form()).queryByRole('button', { name: 'Delete' }),
+      ).toBeNull();
+    });
+
+    it(`GIVEN an event
+      WHEN its edit form opens
+      THEN it has a Delete button`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+
+      // Act
+      showForm(store, vi.fn(), event);
+
+      // Assert
+      expect(button('Delete')).toBeDefined();
+    });
+
+    it(`GIVEN the edit form for an event
+      WHEN the user clicks Delete
+      THEN the form asks "Delete this event?"
+      AND the event is not removed yet`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+      const remove = vi.spyOn(store, 'delete');
+      showForm(store, vi.fn(), event);
+
+      // Act
+      fireEvent.click(button('Delete'));
+
+      // Assert
+      expect(within(form()).getByText('Delete this event?')).toBeDefined();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(remove).not.toHaveBeenCalled();
+      expect(await store.get(event.id)).toEqual(event);
+    });
+
+    it(`GIVEN the edit form asking "Delete this event?"
+      WHEN the user clicks Keep
+      THEN the form shows Save again and stays open
+      AND the event is unchanged`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+      const remove = vi.spyOn(store, 'delete');
+      const onClose = vi.fn();
+      showForm(store, onClose, event);
+      fireEvent.click(button('Delete'));
+
+      // Act
+      fireEvent.click(button('Keep'));
+
+      // Assert
+      expect(button('Save')).toBeDefined();
+      expect(within(form()).queryByText('Delete this event?')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(remove).not.toHaveBeenCalled();
+      expect(await store.get(event.id)).toEqual(event);
+    });
+
+    it(`GIVEN the edit form asking "Delete this event?"
+      WHEN the user clicks Delete
+      THEN the event is removed
+      AND the form closes`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+      const onClose = vi.fn();
+      showForm(store, onClose, event);
+      fireEvent.click(button('Delete'));
+
+      // Act
+      fireEvent.click(button('Delete'));
+
+      // Assert
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(await store.get(event.id)).toBeUndefined();
+    });
+  });
 });
