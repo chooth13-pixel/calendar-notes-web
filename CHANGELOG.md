@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.13 (2026-12-09)
+
+### Added
+
+- Free the version tag when a run fails before main moves
+
 ## web 1.0.12 (2026-12-09)
 
 ### Changed
