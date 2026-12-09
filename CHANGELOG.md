@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.8 (2026-12-09)
+
+### Added
+
+- Add the event form for new events
+
 ## web 1.0.7 (2026-12-08)
 
 ### Added
