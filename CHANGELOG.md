@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.11 (2026-12-09)
+
+### Fixed
+
+- Create event ids on any address and add end-to-end tests for add, edit and delete
+
 ## web 1.0.10 (2026-12-09)
 
 ### Added
