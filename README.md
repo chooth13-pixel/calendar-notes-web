@@ -79,7 +79,7 @@ An event has these fields:
 
 | Field | What it holds |
 |---|---|
-| `id` | Made by the store with `crypto.randomUUID()`, which browsers offer only on HTTPS or `localhost` pages |
+| `id` | Made by the store with `crypto.randomUUID()`, which browsers offer only on HTTPS or `localhost` pages. The end-to-end tests stand in for it with running numbers, `1`, `2` and so on (see `TESTS.md`) |
 | `title` | Required |
 | `date` | A calendar day as text, such as `2026-11-03`. It is never turned into a moment in time, so it stays the same day in every time zone |
 | `notes`, `color` | Optional |

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test(`GIVEN the browser's clock is on 7 December 2026
   WHEN the app is opened
