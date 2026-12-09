@@ -8,6 +8,7 @@
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, security scan, script tests, which fail when bats is missing.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it, and calendar-notes-gitops's pipeline runs on it. Only the latest build of each image is kept on this machine. When that pipeline's end-to-end tests fail, the run fails here, so main stays where it was and the test branch is kept.
+#   Run end:                  a run that tagged its commit but ends, in any way, before main moves removes that tag again, so the next run can use the same version. calendar-notes-gitops's image cleanup frees the version's names in the registry.
 #   Move main:                a CHANGELOG.md section for the version is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit, right after the tagged one, the folder switches to main, and the test branch is deleted. When calendar-notes-gitops's pipeline was blocked at the hand-off, the run then ends with a failure, so the waiting run is not missed. When that pipeline failed outside its end-to-end tests, such as on a stopped cluster, the run also ends with a failure after main has moved, so the untested version is not missed.
 #
 # Its script conventions are in SCRIPTS.md.
@@ -160,10 +161,23 @@ build_image_id() {
   docker image inspect --format '{{.Id}}' "$name:build" 2> /dev/null
 }
 
-# drop_failed_build: runs when the pipeline ends, once the images are being built. When the run failed, it removes both images' <name>:build, so those names only ever stay for builds that were sent on. "$?" is the run's exit code, which is 0 only for a pass.
-drop_failed_build() {
+# The version this run tagged its commit with, and whether its images were sent on to calendar-notes-gitops. end_run reads both.
+tagged_version=""
+images_sent=no
+
+# free_version_tag: removes the version tag this run made, unless main holds its commit, so a version that never reached main can be used again by the next run.
+free_version_tag() {
+  [ -n "$tagged_version" ] || return 0
+  git merge-base --is-ancestor "v$tagged_version" main 2> /dev/null && return 0
+  git tag -d "v$tagged_version" > /dev/null && echo "Removed tag v$tagged_version, as main never held it, so the next run can use version $tagged_version again."
+}
+
+# end_run: runs when the pipeline ends, once the images are being built. When the run failed, it removes both images' <name>:build, unless they were sent on, so those names only ever stay for builds that were sent on, and frees the version tag (see free_version_tag). "$?" is the run's exit code, which is 0 only for a pass.
+end_run() {
   local result=$?
-  [ "$result" -eq 0 ] || docker image rm "$app_image:build" "$test_image:build" > /dev/null 2>&1
+  [ "$result" -eq 0 ] && return 0
+  [ "$images_sent" = yes ] || docker image rm "$app_image:build" "$test_image:build" > /dev/null 2>&1
+  free_version_tag
 }
 
 # registry_fingerprint: asks the registry for the fingerprint of one image's pushed version, such as sha256:..., which the deploy side pins beside the version and the image lines name. The registry is asked, not local Docker, because the cluster fetches by the registry's own fingerprint, and local Docker may remember an older one for the same image. It works the same whether the registry held the image before the push or not.
@@ -286,8 +300,8 @@ check_up_to_date() {
   return 1
 }
 
-# check_unversioned: fails when this commit already has a version, such as after a run that failed once its commit was tagged.
-# One version per commit: a retry needs a new commit, and a skipped build would let main move to a version that was never handed off.
+# check_unversioned: fails when this commit already has a version, such as one main already holds, or one a stopped run could not remove.
+# One version per commit: a skipped build would let main move to a version that was never handed off.
 check_unversioned() {
   [ -z "$(commit_version)" ] && return 0
   echo "This commit already has version $(commit_version). Add a new commit to the test branch, such as an empty one, to run again."
@@ -297,10 +311,9 @@ check_unversioned() {
 ## Moving main
 
 # check_not_blocked: fails when the test version was pinned but calendar-notes-gitops's pipeline is blocked, so the run ends red after main has moved, and the waiting run is not missed.
-# "trap - EXIT" turns off drop_failed_build first, because these images were sent on and stay.
 check_not_blocked() {
   [ -e "$blocked_mark" ] || return 0
-  rm -f "$blocked_mark" && trap - EXIT
+  rm -f "$blocked_mark"
   echo "Version $(released_version) is released and main has moved, but its test version waits in calendar-notes-gitops. Start that repo's pipeline by hand once its folder is clean (see its README, Pinning an app version)."
   return 1
 }
@@ -376,14 +389,14 @@ scan_steps() {
 }
 
 # image_steps: builds the web image and the test image, and scans both.
-# Once the first image is built, a run that fails from then on removes both (see drop_failed_build).
+# Once the first image is built, a run that fails from then on removes both (see end_run).
 # "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
 # "--pull" picks up a newer base image when the registry has one. UPGRADE_DAY, the date in UTC, makes the Dockerfiles' system package upgrade run again once a day, because Docker would otherwise reuse that step's result for as long as the base is unchanged, and package fixes would never arrive.
 image_steps() {
   local upgrade_day
   upgrade_day=$(date -u +%F)
   step "Build the image" docker build --provenance=false --pull --build-arg "UPGRADE_DAY=$upgrade_day" -t "$app_image:build" .
-  trap drop_failed_build EXIT
+  trap end_run EXIT
   step "Build the test image" docker build --provenance=false --pull --build-arg "UPGRADE_DAY=$upgrade_day" -f e2e.Dockerfile -t "$test_image:build" .
   scan_steps "image" "$app_image"
   scan_steps "test image" "$test_image" --ignore-unfixed
@@ -404,27 +417,26 @@ finish_release() {
   step_header "Describe the images" && echo "$note"
   # The test version goes after the tag, so one that fails still never lets the version be reused.
   step "Send the test version" send_test_version "$version" "$note" "$fingerprint"
+  images_sent=yes
   step "Keep only the latest local images" tidy_both "$version" "$previous" "$previous_test"
   printf '\n%s\n' "Version $version is in the registry, with its test image, and its test version is in calendar-notes-gitops."
   step "Check the end-to-end tests passed in calendar-notes-gitops" check_tests_passed "$version"
 }
 
-# check_tests_passed: fails when calendar-notes-gitops's end-to-end tests failed on this version, so main stays where it was and never holds a version that failed them. The test branch is kept, and a fix needs a new commit.
-# "trap - EXIT" turns off drop_failed_build first, because these images were sent on; calendar-notes-gitops's image cleanup removes them from the registry.
+# check_tests_passed: fails when calendar-notes-gitops's end-to-end tests failed on this version, so main stays where it was and never holds a version that failed them. The test branch is kept, and a fix needs a new commit. calendar-notes-gitops's image cleanup frees the version's names in the registry, and end_run its tag.
 # Use it as: check_tests_passed "<version>"
 check_tests_passed() {
   local version=$1
   [ -e "$tests_failed_mark" ] || return 0
-  rm -f "$tests_failed_mark" && trap - EXIT
+  rm -f "$tests_failed_mark"
   echo "The integration tests failed: version $version failed its end-to-end tests in calendar-notes-gitops, so main stays where it was. Fix it with a new commit."
   return 1
 }
 
 # check_gitops_passed: fails when calendar-notes-gitops's pipeline failed outside its end-to-end tests, such as on a stopped cluster, so the run ends red after main has moved, and the untested version is not missed.
-# "trap - EXIT" turns off drop_failed_build first, because these images were sent on and stay.
 check_gitops_passed() {
   [ -e "$gitops_failed_mark" ] || return 0
-  rm -f "$gitops_failed_mark" && trap - EXIT
+  rm -f "$gitops_failed_mark"
   echo "Version $(released_version) is released and main has moved, but calendar-notes-gitops's pipeline failed outside its end-to-end tests (see its WARNING line above). Once the cause is fixed, start that repo's pipeline by hand on its kept test branch (see its README, Pinning an app version)."
   return 1
 }
@@ -457,6 +469,7 @@ release_steps() {
   step "Push the image" push_image "$app_image" "$version"
   step "Push the test image" push_image "$test_image" "$version"
   step "Tag the commit" git tag -a "v$version" -m "Version $version"
+  tagged_version=$version
   send_described "$version" "$previous" "$previous_test" "$known" "$known_test"
 }
 
@@ -541,7 +554,7 @@ main() {
 
 # The run starts only when this file is run, not when the script tests load it with "source" to test its functions one at a time.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  # "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits on its own, such as Trivy or Docker, could let the run carry on. drop_failed_build still runs once the images are being built, because the run ends through EXIT.
+  # "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits on its own, such as Trivy or Docker, could let the run carry on. end_run still runs once the images are being built, because the run ends through EXIT.
   trap 'exit 130' INT
   main
 fi

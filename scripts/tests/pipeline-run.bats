@@ -308,6 +308,54 @@ setup() {
   assert_equal "$(git -C "$WEB" branch --show-current)" "test/change"
 }
 
+# Feature: Version tag freed
+
+# GIVEN a new commit after v0.2.0 on a test branch
+# WHEN the pipeline runs
+# AND gitops's end-to-end tests fail on the test version
+# THEN the v0.2.1 tag is removed
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's end-to-end tests fail on the test version, then the v0.2.1 tag is removed" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  set_branch test/change
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+  export FAKE_PIN_RESULT=3
+
+  # Act
+  run "$WEB/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial 'Removed tag v0.2.1, as main never held it, so the next run can use version 0.2.1 again.'
+  run git -C "$WEB" tag --list v0.2.1
+  assert_output ""
+}
+
+# GIVEN a new commit after v0.2.0 on a test branch
+# WHEN the pipeline runs
+# AND gitops's pipeline fails outside its end-to-end tests
+# THEN main moves forward
+# AND the v0.2.1 tag stays on the tested commit
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's pipeline fails outside its end-to-end tests, then main moves forward and the v0.2.1 tag stays on the tested commit" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  set_branch test/change
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+  export FAKE_PIN_RESULT=4
+
+  # Act
+  run "$WEB/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  run git -C "$WEB" tag --points-at main^
+  assert_output "v0.2.1"
+}
+
 # Feature: Branch check
 
 # GIVEN a commit on dev
