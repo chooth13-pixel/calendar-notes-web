@@ -11,6 +11,19 @@ interface CalendarDb extends DBSchema {
   events: { key: string; value: CalendarEvent };
 }
 
+// Built by hand from crypto.getRandomValues, because browsers offer crypto.randomUUID only on a secure address (https or localhost), and Save would fail on plain http elsewhere.
+// It keeps randomUUID's form, a version 4 UUID, so ids stay alike whichever made them.
+// Todo: remove when adding https
+const newEventId = (): string => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
+
 const DB_NAME = 'calendar-notes';
 
 export class IndexedDbEventStore implements EventStore {
@@ -61,7 +74,7 @@ export class IndexedDbEventStore implements EventStore {
     const date = new Date().toISOString();
     const saved: CalendarEvent = {
       ...event,
-      id: crypto.randomUUID(),
+      id: newEventId(),
       isHoliday: event.isHoliday ?? false,
       createdAt: date,
       updatedAt: date,
