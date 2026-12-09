@@ -1,7 +1,8 @@
 import { format, parseISO } from 'date-fns';
 import { useEffect, useId, useRef, type FormEvent } from 'react';
-import type { NewEvent } from '../data/event-store';
+import type { CalendarEvent, NewEvent } from '../data/event-store';
 import { useAddEvent } from '../hooks/use-add-event';
+import { useUpdateEvent } from '../hooks/use-update-event';
 
 export const EVENT_COLORS = [
   { name: 'Red', value: '#dc2626' },
@@ -23,16 +24,25 @@ const fieldsOf = (form: HTMLFormElement, date: string): NewEvent => {
   };
 };
 
+const colorChoicesFor = (event?: CalendarEvent) =>
+  event?.color && !EVENT_COLORS.some((color) => color.value === event.color)
+    ? [...EVENT_COLORS, { name: 'Current color', value: event.color }]
+    : EVENT_COLORS;
+
+/** The pop-up for adding an event on `date`, or, given `event`, for editing that event. */
 export const EventForm = ({
   date,
+  event,
   onClose,
 }: {
   date: string;
+  event?: CalendarEvent;
   onClose: () => void;
 }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
   const addEvent = useAddEvent();
+  const updateEvent = useUpdateEvent();
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -40,7 +50,16 @@ export const EventForm = ({
 
   const save = async (submitted: FormEvent<HTMLFormElement>) => {
     submitted.preventDefault();
-    await addEvent.mutateAsync(fieldsOf(submitted.currentTarget, date));
+    const fields = fieldsOf(submitted.currentTarget, date);
+    if (event) {
+      // The store merges changes onto the saved event, so empty notes and "No color" are sent as unset to remove the old values.
+      await updateEvent.mutateAsync({
+        id: event.id,
+        changes: { notes: undefined, color: undefined, ...fields },
+      });
+    } else {
+      await addEvent.mutateAsync(fields);
+    }
     dialog.current?.close();
   };
 
@@ -53,12 +72,15 @@ export const EventForm = ({
     >
       <form onSubmit={save} className="flex flex-col gap-3">
         <h2 id={headingId} className="font-serif text-lg font-medium">
-          New event on {format(parseISO(date), 'EEE d MMM')}
+          {event
+            ? 'Edit event'
+            : `New event on ${format(parseISO(date), 'EEE d MMM')}`}
         </h2>
         <label className="flex flex-col gap-1">
           Title
           <input
             name="title"
+            defaultValue={event?.title}
             required
             autoFocus
             className="rounded border border-gray-300 p-1"
@@ -68,6 +90,7 @@ export const EventForm = ({
           Notes
           <textarea
             name="notes"
+            defaultValue={event?.notes}
             rows={3}
             className="rounded border border-gray-300 p-1"
           />
@@ -75,12 +98,22 @@ export const EventForm = ({
         <fieldset className="flex flex-wrap items-center gap-3">
           <legend className="mb-1">Color</legend>
           <label className="flex items-center gap-1">
-            <input type="radio" name="color" value="" defaultChecked />
+            <input
+              type="radio"
+              name="color"
+              value=""
+              defaultChecked={!event?.color}
+            />
             No color
           </label>
-          {EVENT_COLORS.map((color) => (
+          {colorChoicesFor(event).map((color) => (
             <label key={color.value} className="flex items-center gap-1">
-              <input type="radio" name="color" value={color.value} />
+              <input
+                type="radio"
+                name="color"
+                value={color.value}
+                defaultChecked={event?.color === color.value}
+              />
               <span
                 aria-hidden
                 className="inline-block size-4 rounded-full"
@@ -92,7 +125,11 @@ export const EventForm = ({
           ))}
         </fieldset>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="isHoliday" />
+          <input
+            type="checkbox"
+            name="isHoliday"
+            defaultChecked={event?.isHoliday}
+          />
           Holiday
         </label>
         <div className="flex justify-end gap-2">
@@ -105,7 +142,7 @@ export const EventForm = ({
           </button>
           <button
             type="submit"
-            disabled={addEvent.isPending}
+            disabled={addEvent.isPending || updateEvent.isPending}
             className="rounded bg-orange-800 px-3 py-1 text-white"
           >
             Save

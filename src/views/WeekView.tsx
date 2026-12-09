@@ -3,15 +3,19 @@ import { format, parseISO } from 'date-fns';
 import { useState, type MouseEvent } from 'react';
 import { EventCard } from './EventCard';
 import { EventForm } from './EventForm';
+import type { CalendarEvent } from '../data/event-store';
 import { today } from '../dates/today';
 
 export const WeekView = ({ date }: { date: string }) => {
   const { data: weekEvents = {} } = useWeekEventsFor(date);
-  const [formDate, setFormDate] = useState<string | null>(null);
+  const [formData, setFormData] = useState<{
+    date: string;
+    event?: CalendarEvent;
+  } | null>(null);
 
   const addOnEmptySpace = (day: string) => (clicked: MouseEvent) => {
     if ((clicked.target as Element).closest('article')) return;
-    setFormDate(day);
+    setFormData({ date: day });
   };
 
   return (
@@ -34,15 +38,22 @@ export const WeekView = ({ date }: { date: string }) => {
             <ul className="flex flex-1 flex-col gap-2 p-2">
               {events.map((event) => (
                 <li key={event.id} className="cursor-default">
-                  <EventCard event={event} />
+                  <EventCard
+                    event={event}
+                    onEdit={() => setFormData({ date: event.date, event })}
+                  />
                 </li>
               ))}
             </ul>
           </section>
         ))}
       </div>
-      {formDate && (
-        <EventForm date={formDate} onClose={() => setFormDate(null)} />
+      {formData && (
+        <EventForm
+          date={formData.date}
+          event={formData.event}
+          onClose={() => setFormData(null)}
+        />
       )}
     </div>
   );

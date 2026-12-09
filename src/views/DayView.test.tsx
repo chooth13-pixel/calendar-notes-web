@@ -142,4 +142,29 @@ describe('DayView', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
+
+  describe('editing an event', () => {
+    it(`GIVEN the day view of 2026-12-07, with an event on that day
+      WHEN the user clicks the event's card
+      THEN the edit form opens for that event`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Team lunch', date: '2026-12-07' });
+      showDay(store, '2026-12-07');
+
+      // Act
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Team lunch' }),
+      );
+
+      // Assert
+      const opened = await screen.findByRole('dialog');
+      expect(
+        within(opened).getByRole('heading', { name: 'Edit event' }),
+      ).toBeDefined();
+      expect(
+        (within(opened).getByLabelText('Title') as HTMLInputElement).value,
+      ).toBe('Team lunch');
+    });
+  });
 });

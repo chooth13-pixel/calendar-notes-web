@@ -6,6 +6,8 @@ async function countEvents(store: EventStore): Promise<number> {
   return (await store.list()).length;
 }
 
+const button = `p-2 rounded-full border-2 hover:bg-cyan-600 border-blue-300 hover:border-transparent hover:text-white text-blue-500`;
+
 export function SeedPanel({ store }: { store: EventStore }) {
   const [count, setCount] = useState<number>();
 
@@ -21,11 +23,7 @@ export function SeedPanel({ store }: { store: EventStore }) {
   return (
     <aside>
       <span className="pe-8">Stored events: {count}</span>
-      <button
-        className={`p-2 rounded-full border-2 hover:bg-cyan-600 border-blue-300 hover:border-transparent hover:text-white text-blue-500`}
-        type="button"
-        onClick={() => void reset()}
-      >
+      <button className={button} type="button" onClick={() => void reset()}>
         Reset to samples
       </button>
     </aside>

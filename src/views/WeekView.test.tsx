@@ -231,4 +231,85 @@ describe('WeekView', () => {
       expect(saved.notes).toBe('Book a table for six');
     });
   });
+
+  describe('editing an event', () => {
+    const form = () => screen.getByRole('dialog');
+    const edit = async (title: string) =>
+      fireEvent.click(await screen.findByRole('button', { name: title }));
+
+    it(`GIVEN the week of 2026-12-09, with an event on Wednesday
+      WHEN the user clicks the event's card
+      THEN the edit form opens for that event`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Team lunch', date: '2026-12-09' });
+      showWeek(store, '2026-12-09');
+
+      // Act
+      await edit('Team lunch');
+
+      // Assert
+      const opened = await screen.findByRole('dialog');
+      expect(
+        within(opened).getByRole('heading', { name: 'Edit event' }),
+      ).toBeDefined();
+      expect(
+        (within(opened).getByLabelText('Title') as HTMLInputElement).value,
+      ).toBe('Team lunch');
+    });
+
+    it(`GIVEN the edit form open for Wednesday's event, with its title changed
+      WHEN the user saves
+      THEN the form closes
+      AND the card in Wednesday's column shows the new title at once`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Dentist', date: '2026-12-09' });
+      showWeek(store, '2026-12-09');
+      await edit('Dentist');
+      fireEvent.change(within(form()).getByLabelText('Title'), {
+        target: { value: 'Doctor' },
+      });
+
+      // Act
+      fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+
+      // Assert
+      expect(
+        await within(column('Wed 9 Dec')).findByRole('article', {
+          name: 'Doctor',
+        }),
+      ).toBeDefined();
+      expect(screen.queryByRole('article', { name: 'Dentist' })).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN an event whose title was changed through the edit form
+      WHEN the week view shows again with nothing cached, as after a reload
+      THEN the card shows the new title`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Dentist', date: '2026-12-09' });
+      showWeek(store, '2026-12-09');
+      await edit('Dentist');
+      fireEvent.change(within(form()).getByLabelText('Title'), {
+        target: { value: 'Doctor' },
+      });
+      fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+      await screen.findByRole('article', { name: 'Doctor' });
+      cleanup();
+
+      // Act
+      showWeek(await IndexedDbEventStore.open(), '2026-12-09');
+
+      // Assert
+      expect(
+        await within(
+          await screen.findByRole('region', { name: 'Wed 9 Dec' }),
+        ).findByRole('article', {
+          name: 'Doctor',
+        }),
+      ).toBeDefined();
+    });
+  });
 });

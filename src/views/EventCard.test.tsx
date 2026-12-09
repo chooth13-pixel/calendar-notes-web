@@ -1,5 +1,11 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CalendarEvent } from '../data/event-store';
 import { EventCard } from './EventCard';
 
@@ -20,7 +26,7 @@ describe('EventCard', () => {
   it(`GIVEN an event
     WHEN its card shows
     THEN the card is named by the event's title`, () => {
-    render(<EventCard event={event} />);
+    render(<EventCard event={event} onEdit={vi.fn()} />);
 
     expect(screen.getByRole('article', { name: 'Team lunch' })).toBeDefined();
   });
@@ -38,8 +44,9 @@ describe('EventCard', () => {
             title: 'New Year',
             isHoliday: true,
           }}
+          onEdit={vi.fn()}
         />
-        <EventCard event={event} />
+        <EventCard event={event} onEdit={vi.fn()} />
       </>,
     );
 
@@ -55,12 +62,26 @@ describe('EventCard', () => {
     THEN the whole title shows, with nothing cutting it short`, () => {
     const title =
       'Quarterly planning with the whole team, followed by dinner at the place near the station';
-    render(<EventCard event={{ ...event, title }} />);
+    render(<EventCard event={{ ...event, title }} onEdit={vi.fn()} />);
 
     const card = screen.getByRole('article', { name: title });
     expect(card.textContent).toContain(title);
     expect(card.innerHTML).not.toMatch(
       /truncate|line-clamp|text-ellipsis|whitespace-nowrap/,
     );
+  });
+
+  it(`GIVEN an event's card
+    WHEN the user clicks the event's title
+    THEN the card asks to edit the event`, () => {
+    // Arrange
+    const onEdit = vi.fn();
+    render(<EventCard event={event} onEdit={onEdit} />);
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Team lunch' }));
+
+    // Assert
+    expect(onEdit).toHaveBeenCalledOnce();
   });
 });

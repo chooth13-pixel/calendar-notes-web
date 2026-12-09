@@ -1,5 +1,6 @@
 import { EventCard } from './EventCard';
 import { EventForm } from './EventForm';
+import type { CalendarEvent } from '../data/event-store';
 import { useDayEventsFor } from '../hooks/use-day-events';
 import { useId, useState, type MouseEvent } from 'react';
 import { format, parseISO } from 'date-fns';
@@ -7,11 +8,14 @@ import { format, parseISO } from 'date-fns';
 export const DayView = ({ date }: { date: string }) => {
   const { data: events = [] } = useDayEventsFor(date);
   const id = useId();
-  const [isFormOpen, setFormOpen] = useState(false);
+  const [formData, setFormData] = useState<{
+    date: string;
+    event?: CalendarEvent;
+  } | null>(null);
 
   const addOnEmptySpace = (clicked: MouseEvent) => {
     if ((clicked.target as Element).closest('article')) return;
-    setFormOpen(true);
+    setFormData({ date });
   };
 
   return (
@@ -30,13 +34,20 @@ export const DayView = ({ date }: { date: string }) => {
         <ul className="flex flex-1 flex-col gap-2">
           {events.map((event) => (
             <li key={event.id} className="cursor-default">
-              <EventCard event={event} />
+              <EventCard
+                event={event}
+                onEdit={() => setFormData({ date: event.date, event })}
+              />
             </li>
           ))}
         </ul>
       </section>
-      {isFormOpen && (
-        <EventForm date={date} onClose={() => setFormOpen(false)} />
+      {formData && (
+        <EventForm
+          date={formData.date}
+          event={formData.event}
+          onClose={() => setFormData(null)}
+        />
       )}
     </>
   );
