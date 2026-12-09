@@ -1,7 +1,13 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EventStore } from '../data/event-store';
 import { EventStoreContext } from '../hooks/event-store-context';
@@ -75,5 +81,65 @@ describe('DayView', () => {
     expect(
       await screen.findByRole('region', { name: 'Wed 9 Dec' }),
     ).toBeDefined();
+  });
+
+  describe('adding an event', () => {
+    it(`GIVEN the day view of 2026-12-07
+      WHEN the user clicks empty space in its column
+      THEN a form opens for adding an event on that day`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showDay(store, '2026-12-07');
+
+      // Act
+      fireEvent.click(await screen.findByRole('region', { name: 'Mon 7 Dec' }));
+
+      // Assert
+      expect(
+        within(await screen.findByRole('dialog')).getByRole('heading', {
+          name: 'New event on Mon 7 Dec',
+        }),
+      ).toBeDefined();
+    });
+
+    it(`GIVEN the day view of 2026-12-07, with an event on that day
+      WHEN the user clicks the event's card
+      THEN no add form opens`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Team lunch', date: '2026-12-07' });
+      showDay(store, '2026-12-07');
+
+      // Act
+      fireEvent.click(
+        await screen.findByRole('article', { name: 'Team lunch' }),
+      );
+
+      // Assert
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN the add form open on the day view of 2026-12-07, with a title typed in
+      WHEN the user saves
+      THEN the form closes
+      AND the new event shows in the day's column at once`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showDay(store, '2026-12-07');
+      fireEvent.click(await screen.findByRole('region', { name: 'Mon 7 Dec' }));
+      const form = await screen.findByRole('dialog');
+      fireEvent.change(within(form).getByLabelText('Title'), {
+        target: { value: 'Dentist' },
+      });
+
+      // Act
+      fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+
+      // Assert
+      expect(
+        await screen.findByRole('article', { name: 'Dentist' }),
+      ).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 });

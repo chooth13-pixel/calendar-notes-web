@@ -1,7 +1,13 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EventStore } from '../data/event-store';
 import { EventStoreContext } from '../hooks/event-store-context';
@@ -109,5 +115,120 @@ describe('WeekView', () => {
         .filter((day) => day.getAttribute('aria-current') === 'date')
         .map((day) => within(day).getByRole('heading').textContent),
     ).toEqual(['Wed 9 Dec']);
+  });
+
+  describe('adding an event', () => {
+    const form = () => screen.getByRole('dialog');
+    const field = (name: string) => within(form()).getByLabelText(name);
+    const save = () =>
+      fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+
+    async function openAddFormOn(day: string): Promise<void> {
+      fireEvent.click(await screen.findByRole('region', { name: day }));
+      await screen.findByRole('dialog');
+    }
+
+    it(`GIVEN the week of 2026-12-09
+      WHEN the user clicks empty space in Wednesday's column
+      THEN a form opens for adding an event on Wednesday`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showWeek(store, '2026-12-09');
+
+      // Act
+      fireEvent.click(await screen.findByRole('region', { name: 'Wed 9 Dec' }));
+
+      // Assert
+      expect(
+        within(await screen.findByRole('dialog')).getByRole('heading', {
+          name: 'New event on Wed 9 Dec',
+        }),
+      ).toBeDefined();
+    });
+
+    it(`GIVEN the week of 2026-12-09, with an event on Wednesday
+      WHEN the user clicks the event's card
+      THEN no add form opens`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Team lunch', date: '2026-12-09' });
+      showWeek(store, '2026-12-09');
+
+      // Act
+      fireEvent.click(
+        await screen.findByRole('article', { name: 'Team lunch' }),
+      );
+
+      // Assert
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN the add form open on Wednesday, with a title typed in
+      WHEN the user saves
+      THEN the form closes
+      AND the new event shows in Wednesday's column at once`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showWeek(store, '2026-12-09');
+      await openAddFormOn('Wed 9 Dec');
+      fireEvent.change(field('Title'), { target: { value: 'Dentist' } });
+
+      // Act
+      save();
+
+      // Assert
+      expect(
+        await within(column('Wed 9 Dec')).findByRole('article', {
+          name: 'Dentist',
+        }),
+      ).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN the add form open on Friday, with a title typed in and Holiday ticked
+      WHEN the user saves
+      THEN the new event's card in Friday's column is marked "Holiday"`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showWeek(store, '2026-12-09');
+      await openAddFormOn('Fri 11 Dec');
+      fireEvent.change(field('Title'), { target: { value: 'Office closed' } });
+      fireEvent.click(field('Holiday'));
+
+      // Act
+      save();
+
+      // Assert
+      const card = await within(column('Fri 11 Dec')).findByRole('article', {
+        name: 'Office closed',
+      });
+      expect(within(card).getByText('Holiday')).toBeDefined();
+    });
+
+    it(`GIVEN the add form open on Monday, with a title, notes and Blue picked
+      WHEN the user saves
+      THEN the new event keeps the notes
+      AND its card shows a blue strip`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showWeek(store, '2026-12-09');
+      await openAddFormOn('Mon 7 Dec');
+      fireEvent.change(field('Title'), { target: { value: 'Team lunch' } });
+      fireEvent.change(field('Notes'), {
+        target: { value: 'Book a table for six' },
+      });
+      fireEvent.click(field('Blue'));
+
+      // Act
+      save();
+
+      // Assert
+      const card = await within(column('Mon 7 Dec')).findByRole('article', {
+        name: 'Team lunch',
+      });
+      expect(card.style.borderLeftColor).toBe('rgb(37, 99, 235)');
+      const [saved] = await store.list();
+      expect(saved.notes).toBe('Book a table for six');
+    });
   });
 });

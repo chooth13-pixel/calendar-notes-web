@@ -1,19 +1,29 @@
 import { useWeekEventsFor } from '../hooks/use-week-events';
 import { format, parseISO } from 'date-fns';
+import { useState, type MouseEvent } from 'react';
 import { EventCard } from './EventCard';
+import { EventForm } from './EventForm';
 import { today } from '../dates/today';
 
 export const WeekView = ({ date }: { date: string }) => {
   const { data: weekEvents = {} } = useWeekEventsFor(date);
+  const [formDate, setFormDate] = useState<string | null>(null);
+
+  const addOnEmptySpace = (day: string) => (clicked: MouseEvent) => {
+    if ((clicked.target as Element).closest('article')) return;
+    setFormDate(day);
+  };
+
   return (
     <div className="flex flex-1 overflow-x-auto">
       <div className="grid min-w-[56rem] flex-1 grid-cols-7">
         {Object.entries(weekEvents).map(([day, events]) => (
           <section
             key={day}
-            className="min-w-0 rounded aria-[current=date]:bg-golden"
+            className="flex min-w-0 cursor-pointer flex-col rounded aria-[current=date]:bg-golden"
             aria-labelledby={day}
             aria-current={day === today() ? 'date' : undefined}
+            onClick={addOnEmptySpace(day)}
           >
             <h2
               id={day}
@@ -21,9 +31,9 @@ export const WeekView = ({ date }: { date: string }) => {
             >
               {format(parseISO(day), 'EEE d MMM')}
             </h2>
-            <ul className="flex flex-col gap-2 p-2">
+            <ul className="flex flex-1 flex-col gap-2 p-2">
               {events.map((event) => (
-                <li key={event.id}>
+                <li key={event.id} className="cursor-default">
                   <EventCard event={event} />
                 </li>
               ))}
@@ -31,6 +41,9 @@ export const WeekView = ({ date }: { date: string }) => {
           </section>
         ))}
       </div>
+      {formDate && (
+        <EventForm date={formDate} onClose={() => setFormDate(null)} />
+      )}
     </div>
   );
 };

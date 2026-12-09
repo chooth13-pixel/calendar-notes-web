@@ -7,6 +7,7 @@ Every test in this repo follows these conventions: the unit tests (Vitest), the 
 - `scripts/` holds the scripts: `pipeline.sh`, the test runner `script-tests.sh` and the audit check `audit-check.js`.
 - `scripts/tests/` holds the script tests: the test files (`*.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), the audit check's unit test (`audit-check.test.js`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`).
 - The other unit tests sit next to the code they test, in `src/`.
+- `src/test-setup.ts` runs before the unit tests and gives jsdom the `<dialog>` behaviour it lacks: opening, closing with a `close` event, and Escape cancelling.
 - `e2e/` holds the end-to-end tests.
 
 ## Conventions
