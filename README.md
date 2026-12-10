@@ -9,6 +9,7 @@ The React app, served by nginx. It owns the seed data.
 - [Data layer](#data-layer)
   - [Schema version](#schema-version)
   - [Persistent storage](#persistent-storage)
+  - [Export](#export)
   - [Seed data](#seed-data)
 - [Screens](#screens)
 - [Pipeline](#pipeline)
@@ -97,7 +98,7 @@ Two numbers come from it:
 
 | Number | Where it lives | What it does |
 |---|---|---|
-| Schema version, such as `1.0` | `SCHEMA_VERSION`, and later each export file | Says which schema the app or a file uses |
+| Schema version, such as `1.0` | `SCHEMA_VERSION`, and each export file | Says which schema the app or a file uses |
 | Storage version, such as `1` | The IndexedDB database's own version, which is the schema version's major number | The browser refuses an app that asks for a lower number, so an app from an older major can't open newer data |
 
 A minor change isn't recorded in storage. It only adds optional fields, so an app from an older minor of the same major opens the data, ignores fields it doesn't know, and keeps them when it saves an edit, because `update` merges into the stored event. That makes a rollback within one major safe.
@@ -129,6 +130,9 @@ By default a browser may clear a site's storage, IndexedDB included, when disk s
 - If the storage is already persistent, the app doesn't ask again.
 - The browser may say no. Chrome and Edge decide on their own, for example from whether the site is bookmarked or installed.
 - The answer shows once in the browser console: `Storage: persistent`, `Storage: best-effort` (the browser said no or failed) or `Storage: unsupported` (the browser can't do it). The app works the same in all three cases.
+
+### Export
+The toolbar's **Data** menu has **Export**, which saves every stored event to `calendar-notes-<YYYY-MM-DD>.json` through the browser's usual download. The file is one JSON object: `schemaVersion` (the app's `SCHEMA_VERSION`), `exportedAt` (in UTC) and `events`, the stored events as they are. `buildExport()` and `exportFileName()` in `src/data/export-file.ts` build it, `DataMenu` in `src/views/` reads the store and starts the download, and `Frame` gives the menu to `Toolbar`, which shows it at its right end.
 
 ### Seed data
 The dev server (`npm run dev`) shows a small panel at the bottom of the page, with a count of stored events and a **Reset to samples** button. The button removes every stored event, then saves a sample set spread over the current week, Monday to Sunday: holidays, events with colours, a long title, and 3 or 4 events on each day, so every column of the week view and the day view the app opens on have cards to show, and a month view can show its overflow. Each event's day comes from its place in the list, so the same date always gives the same set. After a reset, reload the page: the panel writes to the store directly, so the screens don't know the events changed. The code is in `src/dev/`:

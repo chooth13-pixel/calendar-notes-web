@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { dayLabel, monthLabel, weekLabel } from '../dates/labels';
 import { shiftDate, shiftMonth } from '../dates/shift';
@@ -12,7 +12,16 @@ const heading = 'ml-2 font-serif text-xl font-medium text-orange-900';
 const tab =
   'px-4 py-1 text-orange-900 hover:bg-orange-50 aria-[current=page]:bg-orange-700 aria-[current=page]:text-white';
 
-export const Toolbar = ({ view, date }: { view: View; date: string }) => {
+/** The page's header. `menu` shows at its right end, after the view tabs. */
+export const Toolbar = ({
+  view,
+  date,
+  menu,
+}: {
+  view: View;
+  date: string;
+  menu?: ReactNode;
+}) => {
   const id = useId();
   return (
     <header aria-labelledby={id} className="flex items-center gap-2 p-2">
@@ -20,6 +29,7 @@ export const Toolbar = ({ view, date }: { view: View; date: string }) => {
       {view === 'week' && <WeekPanel date={date} id={id} />}
       {view === 'month' && <MonthPanel date={date} id={id} />}
       <TabPanel date={date} />
+      {menu}
     </header>
   );
 };

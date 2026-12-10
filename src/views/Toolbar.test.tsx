@@ -111,4 +111,25 @@ describe('Toolbar', () => {
       ]);
     },
   );
+
+  it(`GIVEN a menu given to the toolbar
+    WHEN the toolbar shows
+    THEN the menu sits at the header's right end, after the view tabs`, () => {
+    // Arrange
+    const menu = <button type="button">Data</button>;
+
+    // Act
+    render(
+      <MemoryRouter initialEntries={['/day/2026-12-09']}>
+        <Toolbar view="day" date="2026-12-09" menu={menu} />
+      </MemoryRouter>,
+    );
+
+    // Assert
+    const header = screen.getByRole('banner');
+    expect(header.lastElementChild).toBe(
+      screen.getByRole('button', { name: 'Data' }),
+    );
+    expect(tabs().nextElementSibling).toBe(header.lastElementChild);
+  });
 });
