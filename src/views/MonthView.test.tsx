@@ -227,4 +227,28 @@ describe('MonthView', () => {
       expect(screen.getAllByRole('dialog')).toHaveLength(1);
     });
   });
+
+  it(`GIVEN a regular event the store lists before a holiday on the same day
+    WHEN the month view shows December 2026
+    THEN that day's cell shows the holiday's entry first`, async () => {
+    const store = await IndexedDbEventStore.open();
+    const lunch = await store.add({ title: 'Team lunch', date: '2026-12-25' });
+    const christmas = await store.add({
+      title: 'Christmas Day',
+      date: '2026-12-25',
+      isHoliday: true,
+    });
+    // The store's own order follows random ids, so the test fixes it to put the regular event first.
+    vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
+
+    showMonth(store, '2026-12-09');
+
+    await screen.findByRole('button', { name: 'Christmas Day' });
+    const entries = within(cell('Fri 25 Dec'))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(entries.indexOf('Christmas Day')).toBeLessThan(
+      entries.indexOf('Team lunch'),
+    );
+  });
 });

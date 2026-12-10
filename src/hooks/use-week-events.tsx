@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { holidaysFirst } from '../data/holidays-first';
 import { useEventStore } from '../hooks/event-store-context';
 import { weekDays } from '../dates/week';
 import { mondayOf } from '../dates/utils';
@@ -12,7 +13,7 @@ export const useWeekEventsFor = (date: string) => {
       return Object.fromEntries(
         weekDays(mondayOf(date)).map((day) => [
           day,
-          events.filter((event) => event.date === day),
+          holidaysFirst(events.filter((event) => event.date === day)),
         ]),
       );
     },

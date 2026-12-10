@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { holidaysFirst } from '../data/holidays-first';
 import { useEventStore } from '../hooks/event-store-context';
 
 export const useDayEventsFor = (date: string) => {
@@ -7,7 +8,7 @@ export const useDayEventsFor = (date: string) => {
     queryKey: ['events', date],
     queryFn: async () => {
       const events = await store.list();
-      return events.filter((event) => event.date === date);
+      return holidaysFirst(events.filter((event) => event.date === date));
     },
   });
 };

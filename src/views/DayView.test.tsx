@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EventStore } from '../data/event-store';
 import { EventStoreContext } from '../hooks/event-store-context';
 import { IndexedDbEventStore } from '../data/indexeddb-event-store';
@@ -193,5 +193,27 @@ describe('DayView', () => {
       expect(screen.getByRole('article', { name: 'Team lunch' })).toBeDefined();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+
+  it(`GIVEN a regular event the store lists before a holiday on the shown day
+    WHEN the day view shows 2026-12-25
+    THEN the holiday's card comes first`, async () => {
+    const store = await IndexedDbEventStore.open();
+    const lunch = await store.add({ title: 'Team lunch', date: '2026-12-25' });
+    const christmas = await store.add({
+      title: 'Christmas Day',
+      date: '2026-12-25',
+      isHoliday: true,
+    });
+    // The store's own order follows random ids, so the test fixes it to put the regular event first.
+    vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
+
+    showDay(store, '2026-12-25');
+
+    await screen.findByRole('article', { name: 'Christmas Day' });
+    const cards = within(screen.getByRole('list')).getAllByRole('article');
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]!).getByText('Christmas Day')).toBeDefined();
+    expect(within(cards[1]!).getByText('Team lunch')).toBeDefined();
   });
 });
