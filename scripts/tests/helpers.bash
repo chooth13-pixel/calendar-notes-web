@@ -36,12 +36,12 @@ make_web_repo() {
   git -C "$dir" add --all && git -C "$dir" commit --quiet --message "Start"
 }
 
-# make_gitops_repo: makes a throwaway gitops folder whose pin.sh is a mock: it records its call in the log, and ends with FAKE_PIN_RESULT, or 0 when it is not set.
+# make_gitops_repo: makes a throwaway gitops folder whose pin.sh is a mock: it records its call in the log, and ends with FAKE_PIN_RESULT, or 0 when it is not set. Called with --check, it ends with FAKE_PIN_CHECK_RESULT, or 0 when it is not set.
 # Use it as: make_gitops_repo "<folder>"
 make_gitops_repo() {
   local dir=$1
   mkdir -p "$dir/scripts"
-  printf '#!/usr/bin/env bash\necho "pin.sh $*" >> "$FAKE_LOG"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/scripts/pin.sh"
+  printf '#!/usr/bin/env bash\necho "pin.sh $*" >> "$FAKE_LOG"\n[ "$1" = "--check" ] && exit "${FAKE_PIN_CHECK_RESULT:-0}"\nexit "${FAKE_PIN_RESULT:-0}"\n' > "$dir/scripts/pin.sh"
   chmod +x "$dir/scripts/pin.sh"
 }
 

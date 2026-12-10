@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker, trivy and curl, and a mock pin.sh in the gitops folder. They check a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker, trivy and curl, and a mock pin.sh in the gitops folder. They check a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves and stays. The layout follows TESTS.md.
 
 load helpers
 
@@ -149,7 +149,7 @@ setup() {
 
   # Assert
   assert_failure
-  run grep --fixed-strings "pin.sh" "$FAKE_LOG"
+  run grep --fixed-strings "pin.sh web" "$FAKE_LOG"
   assert_failure
 }
 
@@ -201,60 +201,32 @@ setup() {
   assert_equal "$(git -C "$WEB" branch --show-current)" "main"
 }
 
-# GIVEN a new commit after v0.2.0 on a test branch
-# WHEN the pipeline runs
-# AND pin.sh pins the test version
-# AND its gitops pipeline is blocked
-# THEN it fails with a warning
-# AND main moves forward to the changelog commit after the tested commit
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and pin.sh pins the test version and its gitops pipeline is blocked, then it fails with a warning and main moves forward to the changelog commit after the tested commit" {
-  # Arrange
-  set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
-  stub_registry_versions 0.2.0
-  stub_registry_answer 404
-  export FAKE_PIN_RESULT=2
-  local tested
-  tested=$(git -C "$WEB" rev-parse HEAD)
-
-  # Act
-  run "$WEB/scripts/pipeline.sh"
-
-  # Assert
-  assert_failure
-  assert_output --partial 'WARNING: test version 0.2.1 is pinned in calendar-notes-gitops, but its pipeline is blocked'
-  assert_output --partial 'Version 0.2.1 is released and main has moved, but its test version waits in calendar-notes-gitops.'
-  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
-}
-
-# GIVEN a new commit after v0.2.0 on a test branch
-# WHEN the pipeline runs
-# AND gitops's pipeline fails outside its end-to-end tests
-# THEN it fails, saying to start gitops's run by hand
-# AND main moves forward to the changelog commit after the tested commit
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's pipeline fails outside its end-to-end tests, then it fails, saying to start gitops's run by hand and main moves forward to the changelog commit after the tested commit" {
-  # Arrange
-  set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
-  stub_registry_versions 0.2.0
-  stub_registry_answer 404
-  export FAKE_PIN_RESULT=4
-  local tested
-  tested=$(git -C "$WEB" rev-parse HEAD)
-
-  # Act
-  run "$WEB/scripts/pipeline.sh"
-
-  # Assert
-  assert_failure
-  assert_output --partial "Version 0.2.1 is released and main has moved, but calendar-notes-gitops's pipeline failed outside its end-to-end tests"
-  assert_output --partial "start that repo's pipeline by hand"
-  assert_equal "$(git -C "$WEB" rev-parse main^)" "$tested"
-}
-
 # Feature: Main stays
+
+# GIVEN a new commit after v0.2.0 on a test branch
+# AND the gitops folder can't take a test version
+# WHEN the pipeline runs
+# THEN it is refused before any check or build runs
+# AND main stays where it was
+@test "given a new commit after v0.2.0 on a test branch and the gitops folder can't take a test version, when the pipeline runs, then it is refused before any check or build runs and main stays where it was" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  set_branch test/change
+  export FAKE_PIN_CHECK_RESULT=1
+  local before
+  before=$(git -C "$WEB" rev-parse main)
+
+  # Act
+  run "$WEB/scripts/pipeline.sh"
+
+  # Assert
+  assert_failure
+  assert_output --partial 'FAILED: Branch check, at "Check calendar-notes-gitops can take a test version".'
+  run grep -E "^(npm|docker) " "$FAKE_LOG"
+  assert_failure
+  assert_equal "$(git -C "$WEB" rev-parse main)" "$before"
+}
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline runs
@@ -283,11 +255,11 @@ setup() {
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline runs
-# AND gitops's end-to-end tests fail on the test version
-# THEN it fails, saying the integration tests failed
+# AND gitops's run on the test version fails
+# THEN it fails, saying gitops's run failed
 # AND main stays where it was
 # AND the test branch is kept
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's end-to-end tests fail on the test version, then it fails, saying the integration tests failed and main stays where it was and the test branch is kept" {
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's run on the test version fails, then it fails, saying gitops's run failed and main stays where it was and the test branch is kept" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
@@ -303,7 +275,7 @@ setup() {
 
   # Assert
   assert_failure
-  assert_output --partial 'The integration tests failed: version 0.2.1 failed its end-to-end tests in calendar-notes-gitops, so main stays where it was.'
+  assert_output --partial "calendar-notes-gitops's run on version 0.2.1 failed (see its WARNING line above), so main stays where it was."
   assert_equal "$(git -C "$WEB" rev-parse main)" "$before"
   assert_equal "$(git -C "$WEB" branch --show-current)" "test/change"
 }
@@ -312,9 +284,9 @@ setup() {
 
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline runs
-# AND gitops's end-to-end tests fail on the test version
+# AND gitops's run on the test version fails
 # THEN the v0.2.1 tag is removed
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's end-to-end tests fail on the test version, then the v0.2.1 tag is removed" {
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's run on the test version fails, then the v0.2.1 tag is removed" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
@@ -331,29 +303,6 @@ setup() {
   assert_output --partial 'Removed tag v0.2.1, as main never held it, so the next run can use version 0.2.1 again.'
   run git -C "$WEB" tag --list v0.2.1
   assert_output ""
-}
-
-# GIVEN a new commit after v0.2.0 on a test branch
-# WHEN the pipeline runs
-# AND gitops's pipeline fails outside its end-to-end tests
-# THEN main moves forward
-# AND the v0.2.1 tag stays on the tested commit
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's pipeline fails outside its end-to-end tests, then main moves forward and the v0.2.1 tag stays on the tested commit" {
-  # Arrange
-  set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
-  stub_registry_versions 0.2.0
-  stub_registry_answer 404
-  export FAKE_PIN_RESULT=4
-
-  # Act
-  run "$WEB/scripts/pipeline.sh"
-
-  # Assert
-  assert_failure
-  run git -C "$WEB" tag --points-at main^
-  assert_output "v0.2.1"
 }
 
 # Feature: Branch check
