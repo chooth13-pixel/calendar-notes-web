@@ -1,0 +1,230 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EventStore } from '../data/event-store';
+import { EventStoreContext } from '../hooks/event-store-context';
+import { IndexedDbEventStore } from '../data/indexeddb-event-store';
+import { MonthView } from './MonthView';
+
+function showMonth(store: EventStore, date: string): void {
+  // A fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <EventStoreContext.Provider value={store}>
+        <MonthView date={date} />
+      </EventStoreContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
+const cell = (name: string) => screen.getByRole('region', { name });
+
+describe('MonthView', () => {
+  beforeEach(() => {
+    // A fresh database per test, so no test sees another test's events.
+    globalThis.indexedDB = new IDBFactory();
+    // Only the clock is faked, so TanStack Query's own timers still run; noon keeps the day the same in any zone.
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-09T12:00:00'),
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it(`GIVEN a date in December 2026, a month starting on a Tuesday
+    WHEN the month view shows it
+    THEN the grid holds 6 weeks, each starting on Monday, from Mon 30 Nov to Sun 10 Jan
+    AND each cell shows its day number`, async () => {
+    const store = await IndexedDbEventStore.open();
+
+    showMonth(store, '2026-12-09');
+
+    await screen.findByRole('region', { name: 'Mon 30 Nov' });
+    const names = screen
+      .getAllByRole('region')
+      .map((day) => day.getAttribute('aria-label'));
+    expect(names).toHaveLength(42);
+    expect(names[0]).toBe('Mon 30 Nov');
+    expect(names[41]).toBe('Sun 10 Jan');
+    expect(names.filter((_name, i) => i % 7 === 0)).toEqual([
+      'Mon 30 Nov',
+      'Mon 7 Dec',
+      'Mon 14 Dec',
+      'Mon 21 Dec',
+      'Mon 28 Dec',
+      'Mon 4 Jan',
+    ]);
+    expect(within(cell('Wed 9 Dec')).getByText('9')).toBeDefined();
+  });
+
+  it(`GIVEN 5 events on Wednesday and 3 on Thursday
+    WHEN the month view shows December 2026
+    THEN Wednesday's cell shows 3 titles, then "+2 more"
+    AND Thursday's cell shows all 3 titles and no "more"`, async () => {
+    const store = await IndexedDbEventStore.open();
+    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+      await store.add({ title, date: '2026-12-09' });
+    }
+    for (const title of ['Six', 'Seven', 'Eight']) {
+      await store.add({ title, date: '2026-12-10' });
+    }
+
+    showMonth(store, '2026-12-09');
+
+    await screen.findByRole('button', { name: 'Six' });
+    expect(within(cell('Wed 9 Dec')).getAllByRole('button')).toHaveLength(3);
+    expect(within(cell('Wed 9 Dec')).getByText('+2 more')).toBeDefined();
+    expect(within(cell('Thu 10 Dec')).getAllByRole('button')).toHaveLength(3);
+    expect(within(cell('Thu 10 Dec')).queryByText(/more/)).toBeNull();
+  });
+
+  it(`GIVEN a holiday and an ordinary event on the same day
+    WHEN the month view shows December 2026
+    THEN only the holiday's entry is marked "Holiday"`, async () => {
+    const store = await IndexedDbEventStore.open();
+    await store.add({
+      title: 'Christmas Day',
+      date: '2026-12-25',
+      isHoliday: true,
+    });
+    await store.add({ title: 'Family dinner', date: '2026-12-25' });
+
+    showMonth(store, '2026-12-09');
+
+    const entry = async (title: string) =>
+      (await screen.findByRole('button', { name: title })).closest('li')!;
+    expect(
+      within(await entry('Christmas Day')).getByText('Holiday'),
+    ).toBeDefined();
+    expect(
+      within(await entry('Family dinner')).queryByText('Holiday'),
+    ).toBeNull();
+  });
+
+  it(`GIVEN events on Mon 30 Nov and Sun 10 Jan, the grid's days from the months before and after
+    WHEN the month view shows December 2026
+    THEN only the cells outside December are dimmed
+    AND they still show their events`, async () => {
+    const store = await IndexedDbEventStore.open();
+    await store.add({ title: 'Grid start', date: '2026-11-30' });
+    await store.add({ title: 'Grid end', date: '2027-01-10' });
+
+    showMonth(store, '2026-12-09');
+
+    await screen.findByRole('button', { name: 'Grid start' });
+    const dimmed = screen
+      .getAllByRole('region')
+      .filter((day) => day.hasAttribute('data-outside-month'))
+      .map((day) => day.getAttribute('aria-label'));
+    expect(dimmed).toEqual([
+      'Mon 30 Nov',
+      'Fri 1 Jan',
+      'Sat 2 Jan',
+      'Sun 3 Jan',
+      'Mon 4 Jan',
+      'Tue 5 Jan',
+      'Wed 6 Jan',
+      'Thu 7 Jan',
+      'Fri 8 Jan',
+      'Sat 9 Jan',
+      'Sun 10 Jan',
+    ]);
+    expect(
+      within(cell('Mon 30 Nov')).getByRole('button', { name: 'Grid start' }),
+    ).toBeDefined();
+    expect(
+      within(cell('Sun 10 Jan')).getByRole('button', { name: 'Grid end' }),
+    ).toBeDefined();
+  });
+  describe('clicks in a cell', () => {
+    const form = () => screen.getByRole('dialog');
+
+    it(`GIVEN December 2026
+      WHEN the user clicks empty space in Thursday 10 December's cell
+      THEN a form opens for adding an event on that day`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showMonth(store, '2026-12-09');
+
+      // Act
+      fireEvent.click(
+        await screen.findByRole('region', { name: 'Thu 10 Dec' }),
+      );
+
+      // Assert
+      expect(
+        within(await screen.findByRole('dialog')).getByRole('heading', {
+          name: 'New event on Thu 10 Dec',
+        }),
+      ).toBeDefined();
+    });
+
+    it(`GIVEN the add form open on Thursday 10 December, with a title typed in
+      WHEN the user saves
+      THEN the form closes
+      AND the new title shows in that day's cell at once`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      showMonth(store, '2026-12-09');
+      fireEvent.click(
+        await screen.findByRole('region', { name: 'Thu 10 Dec' }),
+      );
+      fireEvent.change(
+        within(await screen.findByRole('dialog')).getByLabelText('Title'),
+        {
+          target: { value: 'Dentist' },
+        },
+      );
+
+      // Act
+      fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+
+      // Assert
+      expect(
+        await within(cell('Thu 10 Dec')).findByRole('button', {
+          name: 'Dentist',
+        }),
+      ).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN December 2026, with an event on Wednesday 9 December
+      WHEN the user clicks the event's title in its cell
+      THEN the edit form opens for that event, not an add form`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      await store.add({ title: 'Team lunch', date: '2026-12-09' });
+      showMonth(store, '2026-12-09');
+
+      // Act
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Team lunch' }),
+      );
+
+      // Assert
+      const opened = await screen.findByRole('dialog');
+      expect(
+        within(opened).getByRole('heading', { name: 'Edit event' }),
+      ).toBeDefined();
+      expect(
+        (within(opened).getByLabelText('Title') as HTMLInputElement).value,
+      ).toBe('Team lunch');
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    });
+  });
+});

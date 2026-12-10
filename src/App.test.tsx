@@ -104,6 +104,29 @@ describe('App', () => {
     ).toBeDefined();
     expect(screen.getByRole('region', { name: 'Sun 3 Jan' })).toBeDefined();
   });
+
+  it(`GIVEN today is Monday 2026-12-07
+    WHEN the app opens at /month
+    THEN it goes to /month/2026-12-07 and shows the month of today, Monday 30 November to Sunday 10 January`, async () => {
+    await openAt('/month');
+
+    expect(
+      await screen.findByRole('region', { name: 'Mon 30 Nov' }),
+    ).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Sun 10 Jan' })).toBeDefined();
+    expect(address().textContent).toBe('/month/2026-12-07');
+  });
+
+  it(`GIVEN today is Monday 2026-12-07
+    WHEN the app opens at /month/2027-01-15
+    THEN it shows the month that holds that date, Monday 28 December to Sunday 7 February`, async () => {
+    await openAt('/month/2027-01-15');
+
+    expect(
+      await screen.findByRole('region', { name: 'Mon 28 Dec' }),
+    ).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Sun 7 Feb' })).toBeDefined();
+  });
 });
 
 describe('App frame', () => {
@@ -125,6 +148,7 @@ describe('App frame', () => {
   it.each([
     ['day', '/day/2026-12-09', 'Wednesday 9 December 2026'],
     ['week', '/week/2026-12-09', '7 – 13 Dec 2026'],
+    ['month', '/month/2026-12-09', 'December 2026'],
   ])(
     `GIVEN the %s view at %s
     WHEN the app opens
@@ -185,6 +209,50 @@ describe('App frame', () => {
     expect(address().textContent).toBe('/week/2026-12-07');
     expect(
       await screen.findByRole('region', { name: 'Mon 7 Dec' }),
+    ).toBeDefined();
+  });
+  it(`GIVEN the month view on 2026-12-09
+    WHEN Next month is clicked
+    THEN the address and the view move to January 2027, on the same day`, async () => {
+    await openAt('/month/2026-12-09');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Next month' }));
+
+    expect(address().textContent).toBe('/month/2027-01-09');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'January 2027' }),
+    ).toBeDefined();
+    expect(
+      await screen.findByRole('region', { name: 'Sun 7 Feb' }),
+    ).toBeDefined();
+  });
+
+  it(`GIVEN the week view on 2026-12-31
+    WHEN the Month tab is clicked
+    THEN the month view shows December 2026, and its address keeps 2026-12-31`, async () => {
+    await openAt('/week/2026-12-31');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Month' }));
+
+    expect(address().textContent).toBe('/month/2026-12-31');
+    expect(
+      await screen.findByRole('region', { name: 'Mon 30 Nov' }),
+    ).toBeDefined();
+  });
+
+  it(`GIVEN the month view on 2026-12-31
+    WHEN the Day tab is clicked
+    THEN the day view shows 2026-12-31, the same day`, async () => {
+    await openAt('/month/2026-12-31');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Day' }));
+
+    expect(address().textContent).toBe('/day/2026-12-31');
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Thursday 31 December 2026',
+      }),
     ).toBeDefined();
   });
 });

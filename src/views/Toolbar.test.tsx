@@ -58,26 +58,57 @@ describe('Toolbar', () => {
     expect(link('Today').getAttribute('href')).toBe('/week/2026-12-07');
   });
 
+  it(`GIVEN today is Monday 2026-12-07
+    WHEN the toolbar shows the month view on Wednesday 2026-12-09
+    THEN its heading is the month, the arrows link a month back and forward from the same day, and Today links to today's month view`, () => {
+    showToolbar('month', '2026-12-09');
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'December 2026' }),
+    ).toBeDefined();
+    expect(link('Previous month').getAttribute('href')).toBe(
+      '/month/2026-11-09',
+    );
+    expect(link('Next month').getAttribute('href')).toBe('/month/2027-01-09');
+    expect(link('Today').getAttribute('href')).toBe('/month/2026-12-07');
+  });
+
+  it(`GIVEN the month view on the 31st, 2027-01-31
+    WHEN the toolbar shows its arrows
+    THEN Next month lands on February's last day, 2027-02-28, and Previous month on 2026-12-31`, () => {
+    showToolbar('month', '2027-01-31');
+
+    expect(link('Next month').getAttribute('href')).toBe('/month/2027-02-28');
+    expect(link('Previous month').getAttribute('href')).toBe(
+      '/month/2026-12-31',
+    );
+  });
+
   it.each([
-    ['day', 'Day', 'Week'],
-    ['week', 'Week', 'Day'],
+    ['day', 'Day'],
+    ['week', 'Week'],
+    ['month', 'Month'],
   ] as const)(
     `GIVEN the %s view on 2026-12-09
-    WHEN the toolbar shows its Day and Week tabs
-    THEN both tabs keep the shown date, and only the %s tab is marked as the current page`,
-    (view, current, other) => {
+    WHEN the toolbar shows its Day, Week and Month tabs
+    THEN each tab keeps the shown date, and only the %s tab is marked as the current page`,
+    (view, current) => {
       showToolbar(view, '2026-12-09');
 
-      const currentTab = within(tabs()).getByRole('link', { name: current });
-      const otherTab = within(tabs()).getByRole('link', { name: other });
-      expect(currentTab.getAttribute('aria-current')).toBe('page');
-      expect(otherTab.getAttribute('aria-current')).toBeNull();
+      const marked = within(tabs())
+        .getAllByRole('link')
+        .filter((tab) => tab.getAttribute('aria-current') === 'page')
+        .map((tab) => tab.textContent);
+      expect(marked).toEqual([current]);
       expect(
-        within(tabs()).getByRole('link', { name: 'Day' }).getAttribute('href'),
-      ).toBe('/day/2026-12-09');
-      expect(
-        within(tabs()).getByRole('link', { name: 'Week' }).getAttribute('href'),
-      ).toBe('/week/2026-12-09');
+        within(tabs())
+          .getAllByRole('link')
+          .map((tab) => [tab.textContent, tab.getAttribute('href')]),
+      ).toEqual([
+        ['Day', '/day/2026-12-09'],
+        ['Week', '/week/2026-12-09'],
+        ['Month', '/month/2026-12-09'],
+      ]);
     },
   );
 });

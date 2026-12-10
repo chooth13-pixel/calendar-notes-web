@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEventStore } from '../hooks/event-store-context';
-import { mondayOf, weekDays } from '../dates/week';
+import { weekDays } from '../dates/week';
+import { mondayOf } from '../dates/utils';
 
 export const useWeekEventsFor = (date: string) => {
   const store = useEventStore();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, weekLabel } from './labels';
+import { dayLabel, monthLabel, weekLabel } from './labels';
 
 describe('the day label', () => {
   it.each([
@@ -26,6 +26,21 @@ describe('the week label', () => {
     THEN it reads "%s"`,
     (_case, date, label) => {
       expect(weekLabel(date)).toBe(label);
+    },
+  );
+});
+
+describe('the month label', () => {
+  it.each([
+    ['from its first day', '2026-12-01', 'December 2026'],
+    ['from its last day', '2026-12-31', 'December 2026'],
+    ['in a new year', '2027-01-15', 'January 2027'],
+  ])(
+    `GIVEN the month view on a month shown %s, %s
+    WHEN its label is made
+    THEN it reads "%s"`,
+    (_case, date, label) => {
+      expect(monthLabel(date)).toBe(label);
     },
   );
 });

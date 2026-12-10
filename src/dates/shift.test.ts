@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { shiftDate } from './shift';
+import { shiftDate, shiftMonth } from './shift';
 
 const machineZone = process.env.TZ;
 
@@ -53,6 +53,29 @@ describe.each([
       moveToZone(zone);
 
       expect(shiftDate(date, days)).toBe(expected);
+    },
+  );
+
+  it.each([
+    ['a month forward', '2026-12-09', 1, '2027-01-09'],
+    ['a month back', '2026-12-09', -1, '2026-11-09'],
+    ['a month forward from the 31st', '2027-01-31', 1, '2027-02-28'],
+    ['a month back from the 31st', '2026-03-31', -1, '2026-02-28'],
+    ['a month forward into a leap February', '2028-01-31', 1, '2028-02-29'],
+    [
+      'a month forward over the London clock change',
+      '2026-10-25',
+      1,
+      '2026-11-25',
+    ],
+  ])(
+    `GIVEN the date to move %s from %s
+    WHEN it is moved by %i months
+    THEN it lands on %s`,
+    (_case, date, months, expected) => {
+      moveToZone(zone);
+
+      expect(shiftMonth(date, months)).toBe(expected);
     },
   );
 });

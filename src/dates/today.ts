@@ -1,6 +1,3 @@
-export const today = (): string => dateString(new Date());
+import { dateToString } from './utils';
 
-export const dateString = (day: Date): string =>
-  `${day.getFullYear()}-${padDate(day.getMonth() + 1)}-${padDate(day.getDate())}`;
-
-const padDate = (n: number) => String(n).padStart(2, '0');
+export const today = (): string => dateToString(new Date());

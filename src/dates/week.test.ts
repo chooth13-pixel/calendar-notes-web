@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mondayOf, weekDays } from './week';
+import { weekDays } from './week';
+import { mondayOf } from './utils';
 
 const machineZone = process.env.TZ;
 

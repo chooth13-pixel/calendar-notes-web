@@ -1,15 +1,11 @@
-import { addDays, isMonday, previousMonday, parseISO } from 'date-fns';
-import { dateString } from './today';
-
-export const mondayOf = (day: string): string => {
-  const date = parseISO(day);
-  return isMonday(date) ? day : dateString(previousMonday(date));
-};
+import { addDays, parseISO } from 'date-fns';
+import { dateToString } from './utils';
 
 export const weekDays = (monday: string): string[] => {
   const days = [monday];
+  const mondayDate = parseISO(monday);
   for (let i = 1; i < 7; i++) {
-    days.push(dateString(addDays(parseISO(monday), i)));
+    days.push(dateToString(addDays(mondayDate, i)));
   }
   return days;
 };

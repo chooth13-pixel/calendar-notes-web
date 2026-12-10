@@ -1,10 +1,21 @@
 import { addDays, parseISO } from 'date-fns';
 import type { NewEvent } from '../data/event-store';
-import { dateString } from '../dates/today';
-import { mondayOf } from '../dates/week';
+import { dateToString } from '../dates/utils';
+import { mondayOf } from '../dates/utils';
+import { monthDays } from '../dates/month';
+import { weekDays } from '../dates/week';
+
+const monthEvents: Omit<NewEvent, 'date'>[] = [
+  { title: 'Book club', color: 'purple' },
+  { title: 'Gym' },
+  { title: 'Haircut', color: 'green' },
+  { title: 'Rent due', color: 'orange' },
+  { title: 'Bank Holiday', isHoliday: true, color: 'pink' },
+  { title: 'Parents visit', color: 'blue' },
+];
 
 export function sampleEvents(today: Date): NewEvent[] {
-  const monday = parseISO(mondayOf(dateString(today)));
+  const monday = parseISO(mondayOf(dateToString(today)));
   const events: Omit<NewEvent, 'date'>[] = [
     { title: 'Public Holiday', isHoliday: true, color: 'pink' },
     { title: 'Lunch', color: 'blue' },
@@ -34,8 +45,18 @@ export function sampleEvents(today: Date): NewEvent[] {
     },
     { title: 'Call Mum' },
   ];
-  return events.map((event, index) => ({
+  const thisWeek = events.map((event, index) => ({
     ...event,
-    date: dateString(addDays(monday, index % 7)),
+    date: dateToString(addDays(monday, index % 7)),
   }));
+  const week = weekDays(dateToString(monday));
+  // Every third day of the month grid outside this week, so each of its other weeks gets two or three events.
+  const restOfMonth = monthDays(dateToString(today))
+    .filter((day) => !week.includes(day))
+    .filter((_day, index) => index % 3 === 0)
+    .map((date, index) => ({
+      ...monthEvents[index % monthEvents.length],
+      date,
+    }));
+  return [...thisWeek, ...restOfMonth];
 }

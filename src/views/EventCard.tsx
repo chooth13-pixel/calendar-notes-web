@@ -1,25 +1,34 @@
 import type { CalendarEvent } from '../data/event-store';
 import { useId } from 'react';
 
-const article = (event: CalendarEvent): string | undefined =>
-  `group relative rounded border border-l-8 border-gray-200 border-l-gray-400 p-2 ${event.isHoliday ? 'bg-amber-50' : 'bg-white'} hover:bg-orange-200`;
+const article = (event: CalendarEvent, mini: boolean): string =>
+  `group relative rounded border border-gray-200 border-l-gray-400 ${mini ? 'flex items-baseline gap-1 border-l-4 px-1 text-sm' : 'border-l-8 p-2'} ${event.isHoliday ? 'bg-amber-50' : 'bg-white'} hover:bg-amber-100`;
 
+// Shows an event as a card with its colour strip; mini is the one-line version for a month cell, with a long title cut short.
+// Use it as: <EventCard event={event} onEdit={() => edit(event)} mini />
 export const EventCard = ({
   event,
   onEdit,
+  mini = false,
 }: {
   event: CalendarEvent;
   onEdit: () => void;
+  mini?: boolean;
 }) => {
   const id = useId();
   return (
     <article
       aria-labelledby={id}
-      className={article(event)}
+      className={article(event, mini)}
       // Inline, because Tailwind only keeps class names written out in full, and an event's colour is only known at run time.
       style={event.color ? { borderLeftColor: event.color } : undefined}
     >
-      <h3 id={id} className="font-medium break-words">
+      <h3
+        id={id}
+        className={
+          mini ? 'min-w-0 truncate font-medium' : 'font-medium break-words'
+        }
+      >
         <button
           type="button"
           onClick={onEdit}
@@ -30,7 +39,7 @@ export const EventCard = ({
         </button>
       </h3>
       {event.isHoliday && (
-        <span className="text-xs font-semibold text-amber-800 uppercase">
+        <span className="shrink-0 text-xs font-semibold text-amber-800 uppercase">
           Holiday
         </span>
       )}

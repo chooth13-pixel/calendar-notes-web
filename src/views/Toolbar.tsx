@@ -1,10 +1,10 @@
 import { useId } from 'react';
 import { Link, NavLink } from 'react-router';
-import { dayLabel, weekLabel } from '../dates/labels';
-import { shiftDate } from '../dates/shift';
+import { dayLabel, monthLabel, weekLabel } from '../dates/labels';
+import { shiftDate, shiftMonth } from '../dates/shift';
 import { today } from '../dates/today';
 
-export type View = 'day' | 'week';
+export type View = 'day' | 'week' | 'month';
 
 const button =
   'rounded border border-orange-300 bg-white px-3 py-1 text-orange-900 hover:bg-orange-50';
@@ -16,11 +16,9 @@ export const Toolbar = ({ view, date }: { view: View; date: string }) => {
   const id = useId();
   return (
     <header aria-labelledby={id} className="flex items-center gap-2 p-2">
-      {view === 'day' ? (
-        <DayPanel date={date} id={id} />
-      ) : (
-        <WeekPanel date={date} id={id} />
-      )}
+      {view === 'day' && <DayPanel date={date} id={id} />}
+      {view === 'week' && <WeekPanel date={date} id={id} />}
+      {view === 'month' && <MonthPanel date={date} id={id} />}
       <TabPanel date={date} />
     </header>
   );
@@ -37,7 +35,35 @@ const TabPanel = ({ date }: { date: string }) => (
     <NavLink to={`/week/${date}`} className={tab}>
       Week
     </NavLink>
+    <NavLink to={`/month/${date}`} className={tab}>
+      Month
+    </NavLink>
   </nav>
+);
+
+const DayPanel = ({ date, id }: { date: string; id: string }) => (
+  <>
+    <Link to={`/day/${today()}`} className={button}>
+      Today
+    </Link>
+    <Link
+      to={`/day/${shiftDate(date, -1)}`}
+      aria-label="Previous day"
+      className={button}
+    >
+      &lt;
+    </Link>
+    <Link
+      to={`/day/${shiftDate(date, 1)}`}
+      aria-label="Next day"
+      className={button}
+    >
+      &gt;
+    </Link>
+    <h1 id={id} className={heading}>
+      {dayLabel(date)}
+    </h1>
+  </>
 );
 
 const WeekPanel = ({ date, id }: { date: string; id: string }) => (
@@ -65,27 +91,27 @@ const WeekPanel = ({ date, id }: { date: string; id: string }) => (
   </>
 );
 
-const DayPanel = ({ date, id }: { date: string; id: string }) => (
+const MonthPanel = ({ date, id }: { date: string; id: string }) => (
   <>
-    <Link to={`/day/${today()}`} className={button}>
+    <Link to={`/month/${today()}`} className={button}>
       Today
     </Link>
     <Link
-      to={`/day/${shiftDate(date, -1)}`}
-      aria-label="Previous day"
+      to={`/month/${shiftMonth(date, -1)}`}
+      aria-label="Previous month"
       className={button}
     >
       &lt;
     </Link>
     <Link
-      to={`/day/${shiftDate(date, 1)}`}
-      aria-label="Next day"
+      to={`/month/${shiftMonth(date, 1)}`}
+      aria-label="Next month"
       className={button}
     >
       &gt;
     </Link>
     <h1 id={id} className={heading}>
-      {dayLabel(date)}
+      {monthLabel(date)}
     </h1>
   </>
 );

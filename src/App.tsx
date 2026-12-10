@@ -6,6 +6,7 @@ import { today } from './dates/today';
 import { Routes, Route, useParams, Navigate } from 'react-router';
 import { WeekView } from './views/WeekView';
 import { Frame } from './views/Frame';
+import { MonthView } from './views/MonthView';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -21,6 +22,11 @@ const WeekPage = () => {
   return <WeekView date={date} />;
 };
 
+const MonthPage = () => {
+  const { date = today() } = useParams();
+  return <MonthView date={date} />;
+};
+
 export default function App({ store }: { store: EventStore }) {
   return (
     <QueryClientProvider client={queryClient}>
@@ -29,6 +35,7 @@ export default function App({ store }: { store: EventStore }) {
           <Route element={<Frame />}>
             <Route path="/day/:date" element={<DayPage />} />
             <Route path="/week/:date" element={<WeekPage />} />
+            <Route path="/month/:date" element={<MonthPage />} />
           </Route>
           <Route
             path="/"
@@ -37,6 +44,10 @@ export default function App({ store }: { store: EventStore }) {
           <Route
             path="/week"
             element={<Navigate replace to={`/week/${today()}`} />}
+          />
+          <Route
+            path="/month"
+            element={<Navigate replace to={`/month/${today()}`} />}
           />
         </Routes>
       </EventStoreContext.Provider>
