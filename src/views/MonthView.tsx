@@ -2,6 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { useRef, useState, type MouseEvent } from 'react';
+import { Link } from 'react-router';
 import { CalendarEvent } from '../data/event-store';
 import { today } from '../dates/today';
 import { useFittingSlots } from '../hooks/use-fitting-slots';
@@ -25,7 +26,7 @@ export const MonthView = ({ date }: { date: string }) => {
   } | null>(null);
 
   const addOnEmptySpace = (day: string) => (clicked: MouseEvent) => {
-    if ((clicked.target as Element).closest('button')) return;
+    if ((clicked.target as Element).closest('button, a')) return;
     setFormData({ date: day });
   };
 
@@ -51,7 +52,13 @@ export const MonthView = ({ date }: { date: string }) => {
                 id={day}
                 className="flex justify-center p-1 font-serif font-medium"
               >
-                {format(parseISO(day), 'd')}
+                <Link
+                  to={`/day/${day}`}
+                  aria-label={format(parseISO(day), 'EEE d MMM')}
+                  className="rounded px-1 hover:bg-amber-100"
+                >
+                  {format(parseISO(day), 'd')}
+                </Link>
               </h2>
               <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden p-1">
                 {shown.map((event) => (
@@ -63,7 +70,13 @@ export const MonthView = ({ date }: { date: string }) => {
                     />
                   </li>
                 ))}
-                {more > 0 && <li className="px-1 text-sm">+{more} more</li>}
+                {more > 0 && (
+                  <li className="px-1 text-sm">
+                    <Link to={`/day/${day}`} className="hover:underline">
+                      +{more} more
+                    </Link>
+                  </li>
+                )}
               </ul>
             </section>
           );

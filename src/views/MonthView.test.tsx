@@ -8,11 +8,17 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EventStore } from '../data/event-store';
 import { EventStoreContext } from '../hooks/event-store-context';
 import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { MonthView } from './MonthView';
+
+// Shows the router's current address, so a test can see where a link led while the month view stays on screen.
+const ShownAddress = () => (
+  <output aria-label="Address">{useLocation().pathname}</output>
+);
 
 function showMonth(store: EventStore, date: string): void {
   // A fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
@@ -22,13 +28,17 @@ function showMonth(store: EventStore, date: string): void {
   render(
     <QueryClientProvider client={queryClient}>
       <EventStoreContext.Provider value={store}>
-        <MonthView date={date} />
+        <MemoryRouter initialEntries={[`/month/${date}`]}>
+          <MonthView date={date} />
+          <ShownAddress />
+        </MemoryRouter>
       </EventStoreContext.Provider>
     </QueryClientProvider>,
   );
 }
 
 const cell = (name: string) => screen.getByRole('region', { name });
+const address = () => screen.getByRole('status', { name: 'Address' });
 
 describe('MonthView', () => {
   beforeEach(() => {
@@ -250,5 +260,49 @@ describe('MonthView', () => {
     expect(entries.indexOf('Christmas Day')).toBeLessThan(
       entries.indexOf('Team lunch'),
     );
+  });
+
+  describe('links to the day view', () => {
+    it(`GIVEN December 2026
+      WHEN the user clicks Thursday 10 December's day number
+      THEN that day opens, and no add form opens`, async () => {
+      const store = await IndexedDbEventStore.open();
+      showMonth(store, '2026-12-09');
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Thu 10 Dec' }));
+
+      expect(address().textContent).toBe('/day/2026-12-10');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN 5 events on Wednesday 9 December, so its cell shows "+2 more"
+      WHEN the user clicks "+2 more"
+      THEN that day opens, and no add form opens`, async () => {
+      const store = await IndexedDbEventStore.open();
+      for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+        await store.add({ title, date: '2026-12-09' });
+      }
+      showMonth(store, '2026-12-09');
+
+      fireEvent.click(
+        await within(
+          await screen.findByRole('region', { name: 'Wed 9 Dec' }),
+        ).findByRole('link', { name: '+2 more' }),
+      );
+
+      expect(address().textContent).toBe('/day/2026-12-09');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it(`GIVEN December 2026, whose grid starts on Monday 30 November
+      WHEN the user clicks that day's number
+      THEN 30 November opens`, async () => {
+      const store = await IndexedDbEventStore.open();
+      showMonth(store, '2026-12-09');
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Mon 30 Nov' }));
+
+      expect(address().textContent).toBe('/day/2026-11-30');
+    });
   });
 });
