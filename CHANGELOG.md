@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.19 (2026-12-10)
+
+### Other
+
+- Add end-to-end tests for navigation and cross-view event flows (test)
+
 ## web 1.0.18 (2026-12-10)
 
 ### Added
