@@ -15,6 +15,7 @@ describe('holidaysFirst', () => {
   it(`GIVEN a day's events with holidays and other events mixed
     WHEN they are put holidays first
     THEN the holidays come first and each group keeps its order`, () => {
+    // Arrange
     const events = [
       event('Breakfast', false),
       event('Christmas Day', true),
@@ -22,7 +23,11 @@ describe('holidaysFirst', () => {
       event('Bank Holiday', true),
     ];
 
-    expect(holidaysFirst(events).map((e) => e.title)).toEqual([
+    // Act
+    const ordered = holidaysFirst(events);
+
+    // Assert
+    expect(ordered.map((e) => e.title)).toEqual([
       'Christmas Day',
       'Bank Holiday',
       'Breakfast',

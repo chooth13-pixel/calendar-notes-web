@@ -40,6 +40,7 @@ describe('useMonthEventsFor', () => {
   it(`GIVEN events on the grid's first and last days, inside the month, and on the days just before and after the grid
     WHEN the month holding 2026-12-09 is loaded
     THEN its 42 days, from 2026-11-30 to 2027-01-10, each list only their own events, and an empty day lists none`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Grid start', date: '2026-11-30' });
     await store.add({ title: 'Team lunch', date: '2026-12-09' });
@@ -48,8 +49,10 @@ describe('useMonthEventsFor', () => {
     await store.add({ title: 'Day before', date: '2026-11-29' });
     await store.add({ title: 'Day after', date: '2027-01-11' });
 
+    // Act
     const { result } = loadMonth(store, '2026-12-09');
 
+    // Assert
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const days = Object.keys(result.current.data ?? {});
     expect(days).toHaveLength(42);

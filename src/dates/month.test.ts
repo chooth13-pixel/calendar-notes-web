@@ -34,10 +34,13 @@ describe.each([
     WHEN its grid is listed
     THEN it holds 42 days in order, each once, from Monday %s to Sunday %s`,
     (_case, date, first, last) => {
+      // Arrange
       moveToZone(zone);
 
+      // Act
       const days = monthDays(date);
 
+      // Assert
       // 42 distinct dates in order, from first to last, which are 41 days apart, leave no room for a gap.
       expect(days).toHaveLength(42);
       expect(new Set(days).size).toBe(42);

@@ -50,10 +50,13 @@ describe('WeekView', () => {
   it(`GIVEN a Wednesday, 2026-12-09
     WHEN the week view shows it
     THEN its week shows as 7 columns, Monday to Sunday, each headed by day name and date`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
 
+    // Act
     showWeek(store, '2026-12-09');
 
+    // Assert
     const columns = await screen.findAllByRole('region');
     expect(
       columns.map((day) => within(day).getByRole('heading').textContent),
@@ -71,6 +74,7 @@ describe('WeekView', () => {
   it(`GIVEN events on Monday and Sunday, and a holiday on Friday
     WHEN the week view shows 2026-12-09
     THEN each card shows in its own day's column, the holiday is marked, and an empty day shows its column with no cards`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Team lunch', date: '2026-12-07' });
     await store.add({ title: 'Family dinner', date: '2026-12-13' });
@@ -80,8 +84,10 @@ describe('WeekView', () => {
       isHoliday: true,
     });
 
+    // Act
     showWeek(store, '2026-12-09');
 
+    // Assert
     await screen.findByRole('article', { name: 'Team lunch' });
     expect(
       within(column('Mon 7 Dec')).getByRole('article', {
@@ -106,10 +112,13 @@ describe('WeekView', () => {
   it(`GIVEN the browser's clock is on Wednesday 2026-12-09
     WHEN the week view shows that week
     THEN only Wednesday's column is marked as today`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
 
+    // Act
     showWeek(store, '2026-12-07');
 
+    // Assert
     const columns = await screen.findAllByRole('region');
     expect(
       columns
@@ -355,6 +364,7 @@ describe('WeekView', () => {
   it(`GIVEN a regular event the store lists before a holiday on Friday
     WHEN the week view shows 2026-12-25
     THEN Friday's column shows the holiday's card first`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     const lunch = await store.add({ title: 'Team lunch', date: '2026-12-25' });
     const christmas = await store.add({
@@ -365,8 +375,10 @@ describe('WeekView', () => {
     // The store's own order follows random ids, so the test fixes it to put the regular event first.
     vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
 
+    // Act
     showWeek(store, '2026-12-25');
 
+    // Assert
     await screen.findByRole('article', { name: 'Christmas Day' });
     const cards = within(column('Fri 25 Dec')).getAllByRole('article');
     expect(cards).toHaveLength(2);

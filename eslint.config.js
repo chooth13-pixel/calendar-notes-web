@@ -5,6 +5,7 @@ import security from 'eslint-plugin-security';
 import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import aaaComments from './scripts/eslint/aaa-comments.js';
 
 export default defineConfig([
   globalIgnores([
@@ -34,5 +35,11 @@ export default defineConfig([
     languageOptions: {
       globals: globals.node,
     },
+  },
+  // Every unit test body has Arrange, Act and Assert comments, as TESTS.md asks; the end-to-end tests are its exception.
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    plugins: { local: { rules: { 'aaa-comments': aaaComments } } },
+    rules: { 'local/aaa-comments': 'error' },
   },
 ]);

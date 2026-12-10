@@ -40,6 +40,7 @@ describe('useWeekEventsFor', () => {
   it(`GIVEN events on the week's Monday and Sunday, and on the days just before and after the week
     WHEN the week starting 2026-12-07 is loaded
     THEN each of the 7 days lists only its own events, and an empty day lists none`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Team lunch', date: '2026-12-07' });
     await store.add({ title: 'Dentist', date: '2026-12-07' });
@@ -47,8 +48,10 @@ describe('useWeekEventsFor', () => {
     await store.add({ title: 'Day before', date: '2026-12-06' });
     await store.add({ title: 'Day after', date: '2026-12-14' });
 
+    // Act
     const { result } = loadWeek(store, '2026-12-07');
 
+    // Assert
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const week = result.current.data;
     expect(Object.keys(week ?? {})).toEqual([

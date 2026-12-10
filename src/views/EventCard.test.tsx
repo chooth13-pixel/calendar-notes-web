@@ -26,8 +26,12 @@ describe('EventCard', () => {
   it(`GIVEN an event
     WHEN its card shows
     THEN the card is named by the event's title`, () => {
+    // Arrange: the shared event
+
+    // Act
     render(<EventCard event={event} onEdit={vi.fn()} />);
 
+    // Assert
     expect(screen.getByRole('article', { name: 'Team lunch' })).toBeDefined();
   });
 
@@ -35,21 +39,23 @@ describe('EventCard', () => {
   it(`GIVEN a holiday and an ordinary event
     WHEN their cards show
     THEN only the holiday's card is marked "Holiday"`, () => {
+    // Arrange
+    const holidayEvent = {
+      ...event,
+      id: 'new-year',
+      title: 'New Year',
+      isHoliday: true,
+    };
+
+    // Act
     render(
       <>
-        <EventCard
-          event={{
-            ...event,
-            id: 'new-year',
-            title: 'New Year',
-            isHoliday: true,
-          }}
-          onEdit={vi.fn()}
-        />
+        <EventCard event={holidayEvent} onEdit={vi.fn()} />
         <EventCard event={event} onEdit={vi.fn()} />
       </>,
     );
 
+    // Assert
     const holiday = screen.getByRole('article', { name: 'New Year' });
     const ordinary = screen.getByRole('article', { name: 'Team lunch' });
     expect(within(holiday).queryByText('Holiday')).not.toBeNull();
@@ -60,10 +66,14 @@ describe('EventCard', () => {
   it(`GIVEN an event with a long title
     WHEN its card shows
     THEN the whole title shows, with nothing cutting it short`, () => {
+    // Arrange
     const title =
       'Quarterly planning with the whole team, followed by dinner at the place near the station';
+
+    // Act
     render(<EventCard event={{ ...event, title }} onEdit={vi.fn()} />);
 
+    // Assert
     const card = screen.getByRole('article', { name: title });
     expect(card.textContent).toContain(title);
     expect(card.innerHTML).not.toMatch(

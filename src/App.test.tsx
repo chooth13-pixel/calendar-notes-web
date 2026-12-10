@@ -50,9 +50,12 @@ describe('App', () => {
   it(`GIVEN today is Monday 2026-12-07, with an event today and one tomorrow
     WHEN the app opens at /
     THEN it goes to /day/2026-12-07 and shows today's day view, with only today's event`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Team lunch', date: '2026-12-07' });
     await store.add({ title: 'Gym', date: '2026-12-08' });
+
+    // Act
     render(
       <MemoryRouter initialEntries={['/']}>
         <App store={store} />
@@ -60,6 +63,7 @@ describe('App', () => {
       </MemoryRouter>,
     );
 
+    // Assert
     expect(
       await screen.findByRole('heading', { name: 'Monday 7 December 2026' }),
     ).toBeDefined();
@@ -73,8 +77,12 @@ describe('App', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the app opens at /day/2026-12-09
     THEN it shows that day's view`, async () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     await openAt('/day/2026-12-09');
 
+    // Assert
     expect(
       await screen.findByRole('heading', {
         name: 'Wednesday 9 December 2026',
@@ -85,8 +93,12 @@ describe('App', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the app opens at /week
     THEN it goes to /week/2026-12-07 and shows the week of today, Monday 7 to Sunday 13 December`, async () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     await openAt('/week');
 
+    // Assert
     expect(
       await screen.findByRole('region', { name: 'Mon 7 Dec' }),
     ).toBeDefined();
@@ -97,8 +109,12 @@ describe('App', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the app opens at /week/2027-01-01, a Friday
     THEN it shows the week that holds that date, Monday 28 December to Sunday 3 January`, async () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     await openAt('/week/2027-01-01');
 
+    // Assert
     expect(
       await screen.findByRole('region', { name: 'Mon 28 Dec' }),
     ).toBeDefined();
@@ -108,8 +124,12 @@ describe('App', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the app opens at /month
     THEN it goes to /month/2026-12-07 and shows the month of today, Monday 30 November to Sunday 10 January`, async () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     await openAt('/month');
 
+    // Assert
     expect(
       await screen.findByRole('region', { name: 'Mon 30 Nov' }),
     ).toBeDefined();
@@ -120,8 +140,12 @@ describe('App', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the app opens at /month/2027-01-15
     THEN it shows the month that holds that date, Monday 28 December to Sunday 7 February`, async () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     await openAt('/month/2027-01-15');
 
+    // Assert
     expect(
       await screen.findByRole('region', { name: 'Mon 28 Dec' }),
     ).toBeDefined();
@@ -154,8 +178,12 @@ describe('App frame', () => {
     WHEN the app opens
     THEN the toolbar shows as the page's header, headed "%s", above the main area holding the view`,
     async (_view, at, label) => {
+      // Arrange: the shared setup sets the clock
+
+      // Act
       await openAt(at);
 
+      // Assert
       const header = screen.getByRole('banner');
       const main = screen.getByRole('main');
       expect(
@@ -173,10 +201,13 @@ describe('App frame', () => {
   it(`GIVEN the week view on 2026-12-09
     WHEN Next week is clicked
     THEN the address and the view move to the next week, Monday 14 to Sunday 20 December`, async () => {
+    // Arrange
     await openAt('/week/2026-12-09');
 
+    // Act
     fireEvent.click(screen.getByRole('link', { name: 'Next week' }));
 
+    // Assert
     expect(address().textContent).toBe('/week/2026-12-16');
     expect(
       screen.getByRole('heading', { level: 1, name: '14 – 20 Dec 2026' }),
@@ -189,10 +220,13 @@ describe('App frame', () => {
   it(`GIVEN the day view on 2026-12-09
     WHEN the Week tab is clicked
     THEN the week view shows the week that holds 2026-12-09`, async () => {
+    // Arrange
     await openAt('/day/2026-12-09');
 
+    // Act
     fireEvent.click(screen.getByRole('link', { name: 'Week' }));
 
+    // Assert
     expect(address().textContent).toBe('/week/2026-12-09');
     expect(
       await screen.findByRole('region', { name: 'Mon 7 Dec' }),
@@ -202,10 +236,13 @@ describe('App frame', () => {
   it(`GIVEN today is Monday 2026-12-07 and the week view on 2026-12-16
     WHEN Today is clicked
     THEN the week view moves to today's week`, async () => {
+    // Arrange
     await openAt('/week/2026-12-16');
 
+    // Act
     fireEvent.click(screen.getByRole('link', { name: 'Today' }));
 
+    // Assert
     expect(address().textContent).toBe('/week/2026-12-07');
     expect(
       await screen.findByRole('region', { name: 'Mon 7 Dec' }),
@@ -214,10 +251,13 @@ describe('App frame', () => {
   it(`GIVEN the month view on 2026-12-09
     WHEN Next month is clicked
     THEN the address and the view move to January 2027, on the same day`, async () => {
+    // Arrange
     await openAt('/month/2026-12-09');
 
+    // Act
     fireEvent.click(screen.getByRole('link', { name: 'Next month' }));
 
+    // Assert
     expect(address().textContent).toBe('/month/2027-01-09');
     expect(
       screen.getByRole('heading', { level: 1, name: 'January 2027' }),
@@ -230,10 +270,13 @@ describe('App frame', () => {
   it(`GIVEN the week view on 2026-12-31
     WHEN the Month tab is clicked
     THEN the month view shows December 2026, and its address keeps 2026-12-31`, async () => {
+    // Arrange
     await openAt('/week/2026-12-31');
 
+    // Act
     fireEvent.click(screen.getByRole('link', { name: 'Month' }));
 
+    // Assert
     expect(address().textContent).toBe('/month/2026-12-31');
     expect(
       await screen.findByRole('region', { name: 'Mon 30 Nov' }),
@@ -243,10 +286,13 @@ describe('App frame', () => {
   it(`GIVEN the month view on 2026-12-31
     WHEN the Day tab is clicked
     THEN the day view shows 2026-12-31, the same day`, async () => {
+    // Arrange
     await openAt('/month/2026-12-31');
 
+    // Act
     fireEvent.click(screen.getByRole('link', { name: 'Day' }));
 
+    // Assert
     expect(address().textContent).toBe('/day/2026-12-31');
     expect(
       screen.getByRole('heading', {

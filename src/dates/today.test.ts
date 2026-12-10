@@ -30,10 +30,15 @@ describe('today', () => {
     WHEN the browser's zone is %s
     THEN today is %s`,
     (zone, expected) => {
+      // Arrange
       vi.useFakeTimers({ now: new Date('2026-12-07T23:30:00Z') });
       moveToZone(zone);
 
-      expect(today()).toBe(expected);
+      // Act
+      const shown = today();
+
+      // Assert
+      expect(shown).toBe(expected);
     },
   );
 
@@ -41,9 +46,14 @@ describe('today', () => {
   it(`GIVEN the clock reads 03:00 UTC on 2026-12-08
     WHEN the browser's zone is America/New_York
     THEN today is 2026-12-07`, () => {
+    // Arrange
     vi.useFakeTimers({ now: new Date('2026-12-08T03:00:00Z') });
     moveToZone('America/New_York');
 
-    expect(today()).toBe('2026-12-07');
+    // Act
+    const shown = today();
+
+    // Assert
+    expect(shown).toBe('2026-12-07');
   });
 });

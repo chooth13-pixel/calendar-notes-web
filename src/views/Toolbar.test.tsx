@@ -32,8 +32,12 @@ describe('Toolbar', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the toolbar shows the day view on Wednesday 2026-12-09
     THEN its heading is the full date, the arrows link a day back and forward, and Today links to today's day view`, () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     showToolbar('day', '2026-12-09');
 
+    // Assert
     expect(
       screen.getByRole('heading', {
         level: 1,
@@ -48,8 +52,12 @@ describe('Toolbar', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the toolbar shows the week view on Wednesday 2026-12-09
     THEN its heading is the week's range, the arrows link a week back and forward, and Today links to today's week view`, () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     showToolbar('week', '2026-12-09');
 
+    // Assert
     expect(
       screen.getByRole('heading', { level: 1, name: '7 – 13 Dec 2026' }),
     ).toBeDefined();
@@ -61,8 +69,12 @@ describe('Toolbar', () => {
   it(`GIVEN today is Monday 2026-12-07
     WHEN the toolbar shows the month view on Wednesday 2026-12-09
     THEN its heading is the month, the arrows link a month back and forward from the same day, and Today links to today's month view`, () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     showToolbar('month', '2026-12-09');
 
+    // Assert
     expect(
       screen.getByRole('heading', { level: 1, name: 'December 2026' }),
     ).toBeDefined();
@@ -76,8 +88,12 @@ describe('Toolbar', () => {
   it(`GIVEN the month view on the 31st, 2027-01-31
     WHEN the toolbar shows its arrows
     THEN Next month lands on February's last day, 2027-02-28, and Previous month on 2026-12-31`, () => {
+    // Arrange: the shared setup sets the clock
+
+    // Act
     showToolbar('month', '2027-01-31');
 
+    // Assert
     expect(link('Next month').getAttribute('href')).toBe('/month/2027-02-28');
     expect(link('Previous month').getAttribute('href')).toBe(
       '/month/2026-12-31',
@@ -93,8 +109,12 @@ describe('Toolbar', () => {
     WHEN the toolbar shows its Day, Week and Month tabs
     THEN each tab keeps the shown date, and only the %s tab is marked as the current page`,
     (view, current) => {
+      // Arrange: the shared setup sets the clock
+
+      // Act
       showToolbar(view, '2026-12-09');
 
+      // Assert
       const marked = within(tabs())
         .getAllByRole('link')
         .filter((tab) => tab.getAttribute('aria-current') === 'page')

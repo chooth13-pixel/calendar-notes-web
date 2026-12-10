@@ -60,10 +60,13 @@ describe('MonthView', () => {
     WHEN the month view shows it
     THEN the grid holds 6 weeks, each starting on Monday, from Mon 30 Nov to Sun 10 Jan
     AND each cell shows its day number`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
 
+    // Act
     showMonth(store, '2026-12-09');
 
+    // Assert
     await screen.findByRole('region', { name: 'Mon 30 Nov' });
     const names = screen
       .getAllByRole('region')
@@ -86,6 +89,7 @@ describe('MonthView', () => {
     WHEN the month view shows December 2026
     THEN Wednesday's cell shows 3 titles, then "+2 more"
     AND Thursday's cell shows all 3 titles and no "more"`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
       await store.add({ title, date: '2026-12-09' });
@@ -94,8 +98,10 @@ describe('MonthView', () => {
       await store.add({ title, date: '2026-12-10' });
     }
 
+    // Act
     showMonth(store, '2026-12-09');
 
+    // Assert
     await screen.findByRole('button', { name: 'Six' });
     expect(within(cell('Wed 9 Dec')).getAllByRole('button')).toHaveLength(3);
     expect(within(cell('Wed 9 Dec')).getByText('+2 more')).toBeDefined();
@@ -106,6 +112,7 @@ describe('MonthView', () => {
   it(`GIVEN a holiday and an ordinary event on the same day
     WHEN the month view shows December 2026
     THEN only the holiday's entry is marked "Holiday"`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({
       title: 'Christmas Day',
@@ -114,8 +121,10 @@ describe('MonthView', () => {
     });
     await store.add({ title: 'Family dinner', date: '2026-12-25' });
 
+    // Act
     showMonth(store, '2026-12-09');
 
+    // Assert
     const entry = async (title: string) =>
       (await screen.findByRole('button', { name: title })).closest('li')!;
     expect(
@@ -130,12 +139,15 @@ describe('MonthView', () => {
     WHEN the month view shows December 2026
     THEN only the cells outside December are dimmed
     AND they still show their events`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Grid start', date: '2026-11-30' });
     await store.add({ title: 'Grid end', date: '2027-01-10' });
 
+    // Act
     showMonth(store, '2026-12-09');
 
+    // Assert
     await screen.findByRole('button', { name: 'Grid start' });
     const dimmed = screen
       .getAllByRole('region')
@@ -241,6 +253,7 @@ describe('MonthView', () => {
   it(`GIVEN a regular event the store lists before a holiday on the same day
     WHEN the month view shows December 2026
     THEN that day's cell shows the holiday's entry first`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     const lunch = await store.add({ title: 'Team lunch', date: '2026-12-25' });
     const christmas = await store.add({
@@ -251,8 +264,10 @@ describe('MonthView', () => {
     // The store's own order follows random ids, so the test fixes it to put the regular event first.
     vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
 
+    // Act
     showMonth(store, '2026-12-09');
 
+    // Assert
     await screen.findByRole('button', { name: 'Christmas Day' });
     const entries = within(cell('Fri 25 Dec'))
       .getAllByRole('button')
@@ -266,11 +281,14 @@ describe('MonthView', () => {
     it(`GIVEN December 2026
       WHEN the user clicks Thursday 10 December's day number
       THEN that day opens, and no add form opens`, async () => {
+      // Arrange
       const store = await IndexedDbEventStore.open();
       showMonth(store, '2026-12-09');
 
+      // Act
       fireEvent.click(await screen.findByRole('link', { name: 'Thu 10 Dec' }));
 
+      // Assert
       expect(address().textContent).toBe('/day/2026-12-10');
       expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -278,18 +296,21 @@ describe('MonthView', () => {
     it(`GIVEN 5 events on Wednesday 9 December, so its cell shows "+2 more"
       WHEN the user clicks "+2 more"
       THEN that day opens, and no add form opens`, async () => {
+      // Arrange
       const store = await IndexedDbEventStore.open();
       for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
         await store.add({ title, date: '2026-12-09' });
       }
       showMonth(store, '2026-12-09');
 
+      // Act
       fireEvent.click(
         await within(
           await screen.findByRole('region', { name: 'Wed 9 Dec' }),
         ).findByRole('link', { name: '+2 more' }),
       );
 
+      // Assert
       expect(address().textContent).toBe('/day/2026-12-09');
       expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -297,11 +318,14 @@ describe('MonthView', () => {
     it(`GIVEN December 2026, whose grid starts on Monday 30 November
       WHEN the user clicks that day's number
       THEN 30 November opens`, async () => {
+      // Arrange
       const store = await IndexedDbEventStore.open();
       showMonth(store, '2026-12-09');
 
+      // Act
       fireEvent.click(await screen.findByRole('link', { name: 'Mon 30 Nov' }));
 
+      // Assert
       expect(address().textContent).toBe('/day/2026-11-30');
     });
   });

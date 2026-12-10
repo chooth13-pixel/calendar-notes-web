@@ -37,9 +37,14 @@ describe.each([
     WHEN its week is looked up
     THEN the week starts on Monday %s`,
     (_case, date, monday) => {
+      // Arrange
       moveToZone(zone);
 
-      expect(mondayOf(date)).toBe(monday);
+      // Act
+      const start = mondayOf(date);
+
+      // Assert
+      expect(start).toBe(monday);
     },
   );
 
@@ -88,9 +93,14 @@ describe.each([
     WHEN its days are listed
     THEN they are Monday to Sunday, each once`,
     (_case, monday, days) => {
+      // Arrange
       moveToZone(zone);
 
-      expect(weekDays(monday)).toEqual(days);
+      // Act
+      const listed = weekDays(monday);
+
+      // Assert
+      expect(listed).toEqual(days);
     },
   );
 });

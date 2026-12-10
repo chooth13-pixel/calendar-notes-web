@@ -42,13 +42,16 @@ describe('DayView', () => {
   it(`GIVEN events on the shown day and on the next day
     WHEN the day view shows 2026-12-07
     THEN one column holds a card for each of that day's events, and none for the next day's`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Team lunch', date: '2026-12-07' });
     await store.add({ title: 'Dentist', date: '2026-12-07' });
     await store.add({ title: 'Gym', date: '2026-12-08' });
 
+    // Act
     showDay(store, '2026-12-07');
 
+    // Assert
     const column = await screen.findByRole('list');
     expect(
       await within(column).findByRole('article', { name: 'Team lunch' }),
@@ -63,11 +66,14 @@ describe('DayView', () => {
   it(`GIVEN no events on the shown day
     WHEN the day view shows 2026-12-07
     THEN its column still shows, with no cards`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     await store.add({ title: 'Gym', date: '2026-12-08' });
 
+    // Act
     showDay(store, '2026-12-07');
 
+    // Assert
     const column = await screen.findByRole('list');
     expect(within(column).queryAllByRole('article')).toHaveLength(0);
   });
@@ -75,10 +81,13 @@ describe('DayView', () => {
   it(`GIVEN the toolbar already shows the full date as the page's heading
     WHEN the day view shows 2026-12-09
     THEN its column is headed by the short day name and date, like the week's columns`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
 
+    // Act
     showDay(store, '2026-12-09');
 
+    // Assert
     expect(
       await screen.findByRole('region', { name: 'Wed 9 Dec' }),
     ).toBeDefined();
@@ -198,6 +207,7 @@ describe('DayView', () => {
   it(`GIVEN a regular event the store lists before a holiday on the shown day
     WHEN the day view shows 2026-12-25
     THEN the holiday's card comes first`, async () => {
+    // Arrange
     const store = await IndexedDbEventStore.open();
     const lunch = await store.add({ title: 'Team lunch', date: '2026-12-25' });
     const christmas = await store.add({
@@ -208,8 +218,10 @@ describe('DayView', () => {
     // The store's own order follows random ids, so the test fixes it to put the regular event first.
     vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
 
+    // Act
     showDay(store, '2026-12-25');
 
+    // Assert
     await screen.findByRole('article', { name: 'Christmas Day' });
     const cards = within(screen.getByRole('list')).getAllByRole('article');
     expect(cards).toHaveLength(2);

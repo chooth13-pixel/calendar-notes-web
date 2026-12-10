@@ -50,9 +50,14 @@ describe.each([
     WHEN it is moved by %i days
     THEN it lands on %s`,
     (_case, date, days, expected) => {
+      // Arrange
       moveToZone(zone);
 
-      expect(shiftDate(date, days)).toBe(expected);
+      // Act
+      const landed = shiftDate(date, days);
+
+      // Assert
+      expect(landed).toBe(expected);
     },
   );
 
@@ -73,9 +78,14 @@ describe.each([
     WHEN it is moved by %i months
     THEN it lands on %s`,
     (_case, date, months, expected) => {
+      // Arrange
       moveToZone(zone);
 
-      expect(shiftMonth(date, months)).toBe(expected);
+      // Act
+      const landed = shiftMonth(date, months);
+
+      // Assert
+      expect(landed).toBe(expected);
     },
   );
 });

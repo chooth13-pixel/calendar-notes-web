@@ -10,7 +10,13 @@ describe('the day label', () => {
     WHEN its label is made
     THEN it reads "%s"`,
     (date, label) => {
-      expect(dayLabel(date)).toBe(label);
+      // Arrange: the date comes from the case
+
+      // Act
+      const shown = dayLabel(date);
+
+      // Assert
+      expect(shown).toBe(label);
     },
   );
 });
@@ -25,7 +31,13 @@ describe('the week label', () => {
     WHEN its label is made
     THEN it reads "%s"`,
     (_case, date, label) => {
-      expect(weekLabel(date)).toBe(label);
+      // Arrange: the date comes from the case
+
+      // Act
+      const shown = weekLabel(date);
+
+      // Assert
+      expect(shown).toBe(label);
     },
   );
 });
@@ -40,7 +52,13 @@ describe('the month label', () => {
     WHEN its label is made
     THEN it reads "%s"`,
     (_case, date, label) => {
-      expect(monthLabel(date)).toBe(label);
+      // Arrange: the date comes from the case
+
+      // Act
+      const shown = monthLabel(date);
+
+      // Assert
+      expect(shown).toBe(label);
     },
   );
 });
