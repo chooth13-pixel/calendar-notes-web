@@ -349,4 +349,12 @@ Each timing runs 5 times. The output gives the middle result of each next to the
 BASE_URL=<address> npm run time:views
 ```
 
+To time a fresh test stack, start it with `calendar-notes-gitops`'s `test-stack.sh`, which creates the stack, runs one command and wipes the stack afterwards, pass or fail. The test stack answers at `localhost:8081`. From the folder holding both repos, with this repo checked out next to `calendar-notes-gitops` as `web`:
+
+```sh
+cd gitops && PIPELINE_KUBECONFIG=<key-file> ./scripts/test-stack.sh sh -c 'cd ../web && BASE_URL=http://localhost:8081 npm run time:views'
+```
+
+`<key-file>` is the pipelines' login, made by `calendar-notes-infra`. When `kubectl` is not on the `PATH`, name it in `KUBECTL`. The stack runs the web version pinned on `calendar-notes-gitops`'s `main`, so check that version before comparing runs.
+
 The timings depend on the machine, so compare runs made on the same machine.
