@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.31 (2026-12-11)
+
+### Other
+
+- Time importing a big export file, and keep the view timing working at weekends (test)
+
 ## web 1.0.30 (2026-12-11)
 
 ### Added
