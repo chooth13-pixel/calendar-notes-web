@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.27 (2026-12-11)
+
+### Other
+
+- Add a load test for the web server (test)
+
 ## web 1.0.26 (2026-12-11)
 
 ### Added
