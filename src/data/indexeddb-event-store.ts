@@ -100,4 +100,21 @@ export class IndexedDbEventStore implements EventStore {
   async clear(): Promise<void> {
     await this.db.clear('events');
   }
+
+  // Swaps every stored event for these, as they are, in one transaction, so a failure keeps the old events.
+  // Use it as: await store.replaceAll(readImport(await file.text()))
+  async replaceAll(events: CalendarEvent[]): Promise<void> {
+    const tx = this.db.transaction('events', 'readwrite');
+    await tx.store.clear();
+    try {
+      for (const event of events) {
+        await tx.store.add(event);
+      }
+    } catch (error) {
+      tx.done.catch(() => undefined);
+      tx.abort();
+      throw error;
+    }
+    await tx.done;
+  }
 }

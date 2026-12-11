@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SCHEMA_VERSION } from './event-store';
+import { SCHEMA_VERSION, type CalendarEvent } from './event-store';
 import { IndexedDbEventStore } from './indexeddb-event-store';
 import { SCHEMA_STEPS } from './schema-upgrades';
 
@@ -357,6 +357,57 @@ describe('IndexedDbEventStore', () => {
 
     // Assert
     expect(await store.list()).toEqual([]);
+  });
+
+  it(`GIVEN a store with two saved events
+    WHEN all events are replaced with a holiday that has notes and a color, and a plain event
+    THEN the store holds only those two
+    AND each keeps its id, notes, color and holiday mark`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+    await store.add({ title: 'Dentist', date: '2026-11-03' });
+    await store.add({ title: 'Gym', date: '2026-11-04' });
+    const holiday = {
+      id: 'imported-holiday',
+      title: 'Christmas Day',
+      date: '2026-12-25',
+      isHoliday: true,
+      notes: 'Lunch at noon',
+      color: '#dc2626',
+      createdAt: '2026-12-02T08:00:00.000Z',
+      updatedAt: '2026-12-03T08:00:00.000Z',
+    };
+    const imported = [holiday, savedEvent];
+
+    // Act
+    await store.replaceAll(imported);
+
+    // Assert
+    const stored = await store.list();
+    expect(stored).toHaveLength(2);
+    expect(stored).toEqual(expect.arrayContaining(imported));
+  });
+
+  it(`GIVEN a store with a saved event
+    WHEN all events are replaced and writing the second new event fails
+    THEN the replace fails
+    AND the store still holds only the saved event`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+    await store.replaceAll([savedEvent]);
+    const goodEvent = { ...savedEvent, id: 'imported-good' };
+    // Storage refuses an event with no id, as its key is the id.
+    const unwritable = {
+      ...savedEvent,
+      id: undefined,
+    } as unknown as CalendarEvent;
+
+    // Act
+    const replacing = store.replaceAll([goodEvent, unwritable]);
+
+    // Assert
+    await expect(replacing).rejects.toThrow();
+    expect(await store.list()).toEqual([savedEvent]);
   });
 
   it(`GIVEN events saved by a newer minor version, with a field this app doesn't know
