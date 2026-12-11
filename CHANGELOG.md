@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.28 (2026-12-11)
+
+### Other
+
+- Add a by-hand timing of the views with many events (test)
+
 ## web 1.0.27 (2026-12-11)
 
 ### Other
