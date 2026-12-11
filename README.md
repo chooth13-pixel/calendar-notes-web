@@ -46,7 +46,7 @@ The script tests use bats, kept as git submodules in `scripts/tests/`. Clone wit
 | `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `scripts/` |
 | `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes, but in the pipeline it fails |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server. The pipeline also packs these tests into the test image (see Test version) |
-| `npm run time:views` | Times how fast each view draws with 5,000 events stored, against a running web app given in `BASE_URL`. Run by hand, never by the pipeline (see View timing) |
+| `npm run time:views` | Times how fast each view draws with 5,000 events stored, and how long importing a big export file takes, against a running web app given in `BASE_URL`. Run by hand, never by the pipeline (see View timing) |
 | `npm run build` | Builds the web repo into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
 | `npm run format:pipeline` | Fixes the layout of `pipeline.sh` in place |
@@ -340,7 +340,7 @@ Watch the web pod while it runs: its memory and processor use on the dashboards,
 
 It opens the app once, then writes 5,000 events straight into the app's browser storage: 10 on each weekday over about two years around today, the upper end of one person's busy calendar. It then slows Chromium's processor 4 times, as Lighthouse does to stand in for a phone, and times:
 
-- the first load of the day view, from the start of the page load until its cards show;
+- the first load of the day view, from the start of the page load until its cards show. The events fall on weekdays only, so at a weekend it times the Friday before instead of today;
 - a tap on the Day, Week and Month tabs, from the tap until that view's cards show. Each tap starts from a fresh load of another view, so the target view has nothing cached.
 
 Each timing runs 5 times. The output gives the middle result of each next to the 200 ms mark, Google's "good" time for a page to respond to a tap, with every run's result after it. A timing over the mark is marked `OVER`, but the run still passes, because it measures rather than gates. Run it with the web app's address, and Chromium installed once with `npx playwright install chromium`:
@@ -356,5 +356,23 @@ cd gitops && PIPELINE_KUBECONFIG=<key-file> ./scripts/test-stack.sh sh -c 'cd ..
 ```
 
 `<key-file>` is the pipelines' login, made by `calendar-notes-infra`. When `kubectl` is not on the `PATH`, name it in `KUBECTL`. The stack runs the web version pinned on `calendar-notes-gitops`'s `main`, so check that version before comparing runs.
+
+### Import timing
+`view-timing/import.spec.ts` times importing an export file of 5,000 events, then one of 20,000, about eight years of a busy calendar. Before each import it writes as many events straight into the app's browser storage, so the import has to replace them all, and it slows the processor 4 times as above. The app asks before it replaces the stored events, so each import is timed in two parts that leave out the time a person takes to answer:
+
+- the check, from choosing the file until the question shows, while the app reads and checks every event in the file;
+- the replace, from the tap on Replace until the imported events show, while the app swaps every stored event and redraws the week view.
+
+Each size runs 5 times. The output gives the middle total next to the 1 s mark, the time after which a person loses their train of thought, then that run's two parts and every run's total. A total over the mark is marked `OVER`, but the run still passes. `npm run time:views` runs it with the view timings; to run only the import timing, name its file:
+
+```sh
+BASE_URL=<address> npm run time:views -- import.spec.ts
+```
+
+To time only the import on a fresh test stack, set up as above:
+
+```sh
+cd gitops && PIPELINE_KUBECONFIG=<key-file> ./scripts/test-stack.sh sh -c 'cd ../web && BASE_URL=http://localhost:8081 npm run time:views -- import.spec.ts'
+```
 
 The timings depend on the machine, so compare runs made on the same machine.

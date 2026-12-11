@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { format } from 'date-fns';
+import { format, isWeekend, previousFriday } from 'date-fns';
 import { busyEvents, eventCount, seedStore } from './seed';
 
 // Times how fast each view draws its cards with a busy two years of events stored, on a processor slowed as Lighthouse slows it for a phone. It prints the middle result of each timing next to the mark, and never fails on a slow number, because it measures rather than gates.
@@ -32,16 +32,16 @@ const waitForCards = (page: Page, view: View, since: string) =>
 const middle = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-async function firstLoad(page: Page, today: string) {
-  await page.goto(`/day/${today}`);
+async function firstLoad(page: Page, day: string) {
+  await page.goto(`/day/${day}`);
   const elapsed = await waitForCards(page, 'day', 'navigation');
   return Number(await elapsed.jsonValue());
 }
 
 // Opens another view fresh, so nothing of the target view is cached, then taps the target view's tab.
-async function switchTo(page: Page, today: string, view: View) {
+async function switchTo(page: Page, day: string, view: View) {
   const from: View = view === 'day' ? 'week' : 'day';
-  await page.goto(`/${from}/${today}`);
+  await page.goto(`/${from}/${day}`);
   await waitForCards(page, from, 'navigation');
   await page.evaluate((label) => {
     const tab = [
@@ -57,17 +57,19 @@ async function switchTo(page: Page, today: string, view: View) {
 }
 
 test(`time each view with ${eventCount} events stored`, async ({ page }) => {
-  const today = format(new Date(), 'yyyy-MM-dd');
-  await page.goto(`/day/${today}`);
-  await seedStore(page, busyEvents(today));
+  // The busy events fall on weekdays only, so at a weekend the timing uses the Friday before, which has cards to wait for.
+  const now = new Date();
+  const day = format(isWeekend(now) ? previousFriday(now) : now, 'yyyy-MM-dd');
+  await page.goto(`/day/${day}`);
+  await seedStore(page, busyEvents(day));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
 
   const timings: [string, () => Promise<number>][] = [
-    ['First load, day view', () => firstLoad(page, today)],
-    ['Switch to day view', () => switchTo(page, today, 'day')],
-    ['Switch to week view', () => switchTo(page, today, 'week')],
-    ['Switch to month view', () => switchTo(page, today, 'month')],
+    ['First load, day view', () => firstLoad(page, day)],
+    ['Switch to day view', () => switchTo(page, day, 'day')],
+    ['Switch to week view', () => switchTo(page, day, 'week')],
+    ['Switch to month view', () => switchTo(page, day, 'month')],
   ];
   const lines = [
     `${eventCount} events stored, processor ${slowdown}x slower, middle of ${repeats} runs:`,
