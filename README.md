@@ -22,6 +22,7 @@ The React app, served by nginx. It owns the seed data.
   - [Base image](#base-image)
   - [Versions](#versions)
 - [Load test](#load-test)
+- [View timing](#view-timing)
 
 ## Getting started
 Needs Node 24 or later.
@@ -45,6 +46,7 @@ The script tests use bats, kept as git submodules in `scripts/tests/`. Clone wit
 | `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `scripts/` |
 | `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes, but in the pipeline it fails |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app. Needs `BASE_URL`, such as `BASE_URL=http://localhost:<port> npm run test:e2e`, and Chromium installed once with `npx playwright install chromium`. It never starts a server. The pipeline also packs these tests into the test image (see Test version) |
+| `npm run time:views` | Times how fast each view draws with 5,000 events stored, against a running web app given in `BASE_URL`. Run by hand, never by the pipeline (see View timing) |
 | `npm run build` | Builds the web repo into `dist/` |
 | `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, run through Prettier by `prettier-plugin-sh`, and changes nothing |
 | `npm run format:pipeline` | Fixes the layout of `pipeline.sh` in place |
@@ -332,3 +334,19 @@ docker run --rm -i -e BASE_URL=<address> grafana/k6:2.4.0 run - < load-test/visi
 ```
 
 Watch the web pod while it runs: its memory and processor use on the dashboards, and its restarts in `kubectl -n <namespace> get pods`. When the load tool and the cluster share one machine, they share its processor too, so the times are a rough guide rather than exact.
+
+## View timing
+`view-timing/` times how fast the day, week and month views draw their cards when the browser holds many events. Each view reads every stored event and then keeps the days it shows, so its speed depends on how many events are stored, not only on how many it shows. It is run by hand against a running web app, such as after a change to the data layer or the views, and never by the pipeline: its own Playwright config keeps it apart from the end-to-end tests and the test image.
+
+It opens the app once, then writes 5,000 events straight into the app's browser storage: 10 on each weekday over about two years around today, the upper end of one person's busy calendar. It then slows Chromium's processor 4 times, as Lighthouse does to stand in for a phone, and times:
+
+- the first load of the day view, from the start of the page load until its cards show;
+- a tap on the Day, Week and Month tabs, from the tap until that view's cards show. Each tap starts from a fresh load of another view, so the target view has nothing cached.
+
+Each timing runs 5 times. The output gives the middle result of each next to the 200 ms mark, Google's "good" time for a page to respond to a tap, with every run's result after it. A timing over the mark is marked `OVER`, but the run still passes, because it measures rather than gates. Run it with the web app's address, and Chromium installed once with `npx playwright install chromium`:
+
+```sh
+BASE_URL=<address> npm run time:views
+```
+
+The timings depend on the machine, so compare runs made on the same machine.

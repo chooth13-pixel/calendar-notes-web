@@ -14,6 +14,7 @@
     "test": "vitest run --coverage",
     "test:scripts": "scripts/script-tests.sh",
     "test:e2e": "playwright test",
+    "time:views": "playwright test --config view-timing/playwright.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "format:pipeline": "prettier --write --plugin=prettier-plugin-sh scripts/pipeline.sh",
