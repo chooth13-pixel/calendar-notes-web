@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.26 (2026-12-11)
+
+### Added
+
+- Send security headers from the web server
+
 ## web 1.0.25 (2026-12-11)
 
 ### Changed
