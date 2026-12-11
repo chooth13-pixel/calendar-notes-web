@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.30 (2026-12-11)
+
+### Added
+
+- Move an event to another date from the edit pop-up
+
 ## web 1.0.29 (2026-12-11)
 
 ### Other
