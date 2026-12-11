@@ -291,6 +291,8 @@ The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves
 
 nginx sends text files compressed with gzip, at level 5, to browsers that ask for it: the page, scripts, styles, JSON and SVG. The `compression` end-to-end test checks that the app's script arrives compressed.
 
+nginx also sends security headers with every response, such as a content security policy that allows only the app's own files. See `SECURITY.md`. The `security-headers` end-to-end test checks them.
+
 nginx records each request as one structured event, a JSON object in the `event` format set in `nginx.conf`, with the fields `time`, `method`, `path`, `status`, `bytes` and `request_time`. It writes each event to the console, for a log collector to send to a log store. It also sends each event over syslog to `127.0.0.1:5531`, for a log reader running beside it to turn into request, error and response time numbers. If nothing listens there, the event is dropped and serving carries on. The cluster's health check requests, which carry the `kube-probe` browser name, are left out of both. The log reader and its copy of the field names live in the `calendar-notes-gitops` repo. A change to the fields is made there first, with the reader accepting both the old and the new fields, and then here.
 
 The pipeline gives each image its version (see Pipeline). A version has three numbers: major, minor and patch.

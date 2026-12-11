@@ -7,6 +7,7 @@ How the app keeps user-entered data harmless. Events come from the event form, f
 - [No query language](#no-query-language)
 - [Colors](#colors)
 - [Import checks](#import-checks)
+- [Security headers](#security-headers)
 
 ## Text is escaped
 Titles, notes and every other field are shown through React, which escapes text before it reaches the page, so HTML or script in a field shows as plain characters and never runs. The app never inserts raw HTML: no `innerHTML` and no `dangerouslySetInnerHTML`. Keep it that way; a feature that needs rich text needs its own sanitizer first.
@@ -19,3 +20,11 @@ The event form offers only the colors in `EVENT_COLORS` (`src/views/EventForm.ts
 
 ## Import checks
 An imported file is checked before anything is stored (`src/data/import-file.ts`): it must be an export file, and each event's fields are checked and cleaned to the app's own rules (text trimmed, a title, a real calendar day, a color given as text, valid timestamps, a true or false holiday mark). Fields the app doesn't know are kept as they are, so newer data survives a rollback. If any event fails, the whole file is refused and the stored events stay unchanged.
+
+## Security headers
+nginx sends three security headers with every response, set once in `nginx.conf`:
+- `Content-Security-Policy`: the page may load scripts, styles and other files only from its own address, plugins are off, and no other site may show the app in a frame. If a field's text ever did reach the page as HTML, a script in it still could not run or load from elsewhere.
+- `X-Content-Type-Options: nosniff`: browsers use the file type nginx sends and never guess another, so a file can't be run as a script by mistake.
+- `Referrer-Policy: no-referrer`: no address is passed on when a link is followed, as the app links nowhere outside.
+
+A section of `nginx.conf` that sets its own header, such as the cache headers, keeps these too, through `add_header_inherit merge`. The `security-headers` end-to-end test checks the headers on the page and the script, and that the browser blocks nothing while an event is added.
