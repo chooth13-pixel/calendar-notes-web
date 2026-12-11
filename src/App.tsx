@@ -7,6 +7,7 @@ import { Routes, Route, useParams, Navigate } from 'react-router';
 import { WeekView } from './views/WeekView';
 import { Frame } from './views/Frame';
 import { MonthView } from './views/MonthView';
+import { NoticeProvider } from './views/NoticeBanner';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -31,25 +32,27 @@ export default function App({ store }: { store: EventStore }) {
   return (
     <QueryClientProvider client={queryClient}>
       <EventStoreContext.Provider value={store}>
-        <Routes>
-          <Route element={<Frame />}>
-            <Route path="/day/:date" element={<DayPage />} />
-            <Route path="/week/:date" element={<WeekPage />} />
-            <Route path="/month/:date" element={<MonthPage />} />
-          </Route>
-          <Route
-            path="/"
-            element={<Navigate replace to={`/day/${today()}`} />}
-          />
-          <Route
-            path="/week"
-            element={<Navigate replace to={`/week/${today()}`} />}
-          />
-          <Route
-            path="/month"
-            element={<Navigate replace to={`/month/${today()}`} />}
-          />
-        </Routes>
+        <NoticeProvider>
+          <Routes>
+            <Route element={<Frame />}>
+              <Route path="/day/:date" element={<DayPage />} />
+              <Route path="/week/:date" element={<WeekPage />} />
+              <Route path="/month/:date" element={<MonthPage />} />
+            </Route>
+            <Route
+              path="/"
+              element={<Navigate replace to={`/day/${today()}`} />}
+            />
+            <Route
+              path="/week"
+              element={<Navigate replace to={`/week/${today()}`} />}
+            />
+            <Route
+              path="/month"
+              element={<Navigate replace to={`/month/${today()}`} />}
+            />
+          </Routes>
+        </NoticeProvider>
       </EventStoreContext.Provider>
     </QueryClientProvider>
   );

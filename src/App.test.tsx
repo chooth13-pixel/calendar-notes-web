@@ -301,4 +301,32 @@ describe('App frame', () => {
       }),
     ).toBeDefined();
   });
+
+  it(`GIVEN the day view on 2026-12-31
+    WHEN a file that is not a Calendar Notes export is chosen for import
+    THEN the notice banner shows its error above the toolbar`, async () => {
+    // Arrange
+    await openAt('/day/2026-12-31');
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    // Act
+    fireEvent.change(screen.getByLabelText('Import file'), {
+      target: {
+        files: [
+          new File(['not json {'], 'notes.json', { type: 'application/json' }),
+        ],
+      },
+    });
+
+    // Assert
+    const alert = await screen.findByRole('alert');
+    const toolbar = screen
+      .getByRole('heading', { level: 1 })
+      .closest('header')!;
+    expect(alert.compareDocumentPosition(toolbar)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(toolbar.contains(alert)).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ import { downloadFile } from './download-file';
 import { CalendarEvent } from '../data/event-store';
 import { ImportError, readImport } from '../data/import-file';
 import { useReplaceEvent } from '../hooks/use-replace-event';
+import { useNotice } from './NoticeBanner';
 
 const button =
   'rounded border border-orange-300 bg-white px-3 py-1 text-orange-900 hover:bg-orange-50';
@@ -18,7 +19,6 @@ export const DataMenu = ({
 }) => {
   const store = useEventStore();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const listId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<{
@@ -27,6 +27,7 @@ export const DataMenu = ({
   } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const replaceEvent = useReplaceEvent();
+  const notice = useNotice();
 
   const exportEvents = async () => {
     const file = buildExport(await store.list(), new Date());
@@ -35,7 +36,7 @@ export const DataMenu = ({
   };
 
   const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    setError(null);
+    notice.clear();
     const file = event.target.files?.[0];
     // Cleared so choosing the same file again still fires a change.
     event.target.value = '';
@@ -47,7 +48,7 @@ export const DataMenu = ({
       dialog.current?.showModal();
     } catch (error) {
       if (error instanceof ImportError) {
-        setError(error.message);
+        notice.show(error.message);
       } else {
         throw error;
       }
@@ -130,15 +131,6 @@ export const DataMenu = ({
           Cancel
         </button>
       </dialog>
-      {error && (
-        <p
-          role="alert"
-          className="absolute right-50 z-10 mt-1 w-64 rounded border
-  border-red-700 bg-red-50 px-3 py-2 text-sm text-red-700 shadow"
-        >
-          {error}
-        </p>
-      )}
     </div>
   );
 };

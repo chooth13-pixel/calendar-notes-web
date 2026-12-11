@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,13 +16,17 @@ import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { EventStoreContext } from '../hooks/event-store-context';
 import { DataMenu } from './DataMenu';
 import { DayView } from './DayView';
+import { NoticeBanner, NoticeProvider } from './NoticeBanner';
 
 // A fresh query client per test, so no cache carries over.
 const renderMenu = (store: EventStore, download = vi.fn()) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <EventStoreContext.Provider value={store}>
-        <DataMenu download={download} />
+        <NoticeProvider>
+          <NoticeBanner />
+          <DataMenu download={download} />
+        </NoticeProvider>
       </EventStoreContext.Provider>
     </QueryClientProvider>,
   );
@@ -45,6 +50,14 @@ const exportFileWith = (titles: string[]) =>
     'calendar-notes-2026-12-09.json',
     { type: 'application/json' },
   );
+
+const notAnExport = () =>
+  new File(['not json {'], 'notes.json', { type: 'application/json' });
+
+const chooseImportFile = (file: File) =>
+  fireEvent.change(screen.getByLabelText('Import file'), {
+    target: { files: [file] },
+  });
 
 describe('DataMenu', () => {
   beforeEach(() => {
@@ -174,8 +187,10 @@ describe('DataMenu', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <EventStoreContext.Provider value={store}>
-          <DataMenu download={vi.fn()} />
-          <DayView date="2026-12-20" />
+          <NoticeProvider>
+            <DataMenu download={vi.fn()} />
+            <DayView date="2026-12-20" />
+          </NoticeProvider>
         </EventStoreContext.Provider>
       </QueryClientProvider>,
     );
@@ -201,7 +216,7 @@ describe('DataMenu', () => {
   it(`GIVEN two stored events
     AND Import is clicked in the Data menu
     WHEN a file that is not a Calendar Notes export is chosen
-    THEN an alert says the file isn't a Calendar Notes export
+    THEN the notice banner says the file isn't a Calendar Notes export
     AND no dialog opens
     AND the two stored events are unchanged`, async () => {
     // Arrange
@@ -212,19 +227,60 @@ describe('DataMenu', () => {
     renderMenu(store);
     fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-    const notAnExport = new File(['not json {'], 'notes.json', {
-      type: 'application/json',
-    });
 
     // Act
-    fireEvent.change(screen.getByLabelText('Import file'), {
-      target: { files: [notAnExport] },
-    });
+    chooseImportFile(notAnExport());
 
     // Assert
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/isn't a Calendar Notes export/);
+    // Only the banner has a Close notice button, so this tells it from a message under the menu.
+    expect(
+      within(alert).getByRole('button', { name: 'Close notice' }),
+    ).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await store.list()).toEqual(before);
+  });
+
+  it(`GIVEN the notice banner shows a bad import file's error
+    WHEN another file is chosen for import
+    THEN the banner hides right away, before the file is read`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+    renderMenu(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    chooseImportFile(notAnExport());
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    // Act
+    chooseImportFile(notAnExport());
+
+    // Assert
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it(`GIVEN the notice banner shows a bad import file's error
+    WHEN an export file is chosen for import
+    THEN the Replace dialog opens
+    AND no banner shows`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+    renderMenu(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    chooseImportFile(notAnExport());
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    // Act
+    chooseImportFile(exportFileWith(['Lunch']));
+
+    // Assert
+    expect(await screen.findByRole('dialog')).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
