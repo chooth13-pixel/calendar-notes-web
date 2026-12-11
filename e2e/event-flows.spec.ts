@@ -97,3 +97,34 @@ test(`GIVEN an event called Dentist on Wednesday 9 December
     await expect(page.getByRole('article', { name: 'Dentist' })).toHaveCount(0);
   }
 });
+
+test(`GIVEN an event called Dentist on Wednesday 9 December
+  WHEN the user moves it to Friday 11 December in the day view
+  THEN the day view stays on Wednesday, without Dentist
+  AND Dentist shows on Friday in the day, week and month views`, async ({
+  page,
+}) => {
+  // Arrange
+  await page.goto('/day/2026-12-09');
+  await addEvent(page, 'Dentist');
+  const form = await openEvent(page, 'Dentist');
+
+  // Act
+  await form.getByLabel('Date').fill('2026-12-11');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+
+  // Assert
+  await expect(wednesday(page)).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Dentist' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Next day' }).click();
+  await page.getByRole('link', { name: 'Next day' }).click();
+  for (const view of allViews) {
+    await openView(page, view);
+    await expect(
+      page
+        .getByRole('region', { name: 'Fri 11 Dec' })
+        .getByRole('article', { name: 'Dentist' }),
+    ).toBeVisible();
+  }
+});

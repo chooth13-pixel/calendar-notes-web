@@ -18,7 +18,7 @@ const fieldsOf = (form: HTMLFormElement, date: string): NewEvent => {
   const text = (name: string) => String(fields.get(name) ?? '').trim();
   return {
     title: text('title'),
-    date,
+    date: text('date') || date,
     isHoliday: fields.get('isHoliday') === 'on',
     ...(text('notes') && { notes: text('notes') }),
     ...(text('color') && { color: text('color') }),
@@ -95,6 +95,18 @@ export const EventForm = ({
             className="rounded border border-gray-300 p-1"
           />
         </label>
+        {event && (
+          <label className="flex flex-col gap-1">
+            Date
+            <input
+              type="date"
+              name="date"
+              defaultValue={event.date}
+              required
+              className="rounded border border-gray-300 p-1"
+            />
+          </label>
+        )}
         <label className="flex flex-col gap-1">
           Notes
           <textarea
@@ -133,7 +145,7 @@ export const EventForm = ({
             </label>
           ))}
         </fieldset>
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 self-start">
           <input
             type="checkbox"
             name="isHoliday"

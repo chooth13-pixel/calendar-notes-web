@@ -45,6 +45,23 @@ describe('EventForm', () => {
     cleanup();
   });
 
+  it(`GIVEN a click on Wednesday 9 December
+    WHEN the add form opens
+    THEN its heading names Wed 9 Dec
+    AND it has no Date field`, async () => {
+    // Arrange
+    const store = await IndexedDbEventStore.open();
+
+    // Act
+    showForm(store, vi.fn());
+
+    // Assert
+    expect(
+      within(form()).getByRole('heading', { name: 'New event on Wed 9 Dec' }),
+    ).toBeDefined();
+    expect(within(form()).queryByLabelText('Date')).toBeNull();
+  });
+
   it(`GIVEN the add form with an empty title
     WHEN the user saves
     THEN no event is added
@@ -126,6 +143,91 @@ describe('EventForm', () => {
       expect(field('Notes').value).toBe('Back on Monday');
       expect(field('Blue').checked).toBe(true);
       expect(field('Holiday').checked).toBe(true);
+    });
+
+    it(`GIVEN an event on Wednesday 9 December
+      WHEN its edit form opens
+      THEN the Date field shows 9 December`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+
+      // Act
+      showForm(store, vi.fn(), event);
+
+      // Assert
+      expect(field('Date').value).toBe('2026-12-09');
+    });
+
+    it(`GIVEN the edit form for a blue holiday with notes on 9 December, with the Date changed to 11 December
+      WHEN the user saves
+      THEN the saved event is on 11 December
+      AND its title, notes, colour and holiday mark are unchanged`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({
+        title: 'Office closed',
+        date: '2026-12-09',
+        notes: 'Back on Monday',
+        color: '#2563eb',
+        isHoliday: true,
+      });
+      const onClose = vi.fn();
+      showForm(store, onClose, event);
+      fireEvent.change(field('Date'), { target: { value: '2026-12-11' } });
+
+      // Act
+      save();
+
+      // Assert
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(await store.get(event.id)).toMatchObject({
+        title: 'Office closed',
+        date: '2026-12-11',
+        notes: 'Back on Monday',
+        color: '#2563eb',
+        isHoliday: true,
+      });
+    });
+
+    it(`GIVEN the edit form for an event on 9 December, with only its title changed
+      WHEN the user saves
+      THEN the saved event is still on 9 December`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+      const onClose = vi.fn();
+      showForm(store, onClose, event);
+      fireEvent.change(field('Title'), { target: { value: 'Doctor' } });
+
+      // Act
+      save();
+
+      // Assert
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect((await store.get(event.id))?.date).toBe('2026-12-09');
+    });
+
+    it(`GIVEN the edit form for an event, with the Date cleared
+      WHEN the user saves
+      THEN the event is unchanged
+      AND the form stays open`, async () => {
+      // Arrange
+      const store = await IndexedDbEventStore.open();
+      const event = await store.add({ title: 'Dentist', date: '2026-12-09' });
+      const update = vi.spyOn(store, 'update');
+      const onClose = vi.fn();
+      showForm(store, onClose, event);
+      fireEvent.change(field('Date'), { target: { value: '' } });
+
+      // Act
+      save();
+
+      // Assert
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(update).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(await store.get(event.id)).toEqual(event);
     });
 
     it.each([
