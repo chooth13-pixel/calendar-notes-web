@@ -36,6 +36,13 @@ export default defineConfig([
       globals: globals.node,
     },
   },
+  // The load test runs in k6, which gives scripts their settings through __ENV.
+  {
+    files: ['load-test/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly' },
+    },
+  },
   // Every unit test body has Arrange, Act and Assert comments, as TESTS.md asks; the end-to-end tests are its exception.
   {
     files: ['src/**/*.test.{ts,tsx}'],

@@ -21,6 +21,7 @@ The React app, served by nginx. It owns the seed data.
 - [Image](#image)
   - [Base image](#base-image)
   - [Versions](#versions)
+- [Load test](#load-test)
 
 ## Getting started
 Needs Node 24 or later.
@@ -319,3 +320,15 @@ Check which versions the registry has:
 ```sh
 curl -s http://localhost:5001/v2/calendar-notes-web/tags/list
 ```
+
+## Load test
+`load-test/visit.js` is a [k6](https://grafana.com/docs/k6/latest/) load test of the web server. It is run by hand, not by the pipeline, against a running stack: for example after a change to `nginx.conf` or to the size of the built files. Each virtual visitor loads the page, then the script and styles it names, asking for compression as a browser does, and pauses a second before the next visit. The visitors climb to 50 over a minute, stay at 50 for a minute, then ramp down over a minute.
+
+The run fails when any request fails, when a check fails (the page, script or styles not answering 200, or the page naming no script or styles), or when 95% of requests take longer than 200 ms.
+
+Run it from k6's image, with the web app's address as the container sees it:
+```sh
+docker run --rm -i -e BASE_URL=<address> grafana/k6:2.4.0 run - < load-test/visit.js
+```
+
+Watch the web pod while it runs: its memory and processor use on the dashboards, and its restarts in `kubectl -n <namespace> get pods`. When the load tool and the cluster share one machine, they share its processor too, so the times are a rough guide rather than exact.

@@ -9,6 +9,7 @@ Every test in this repo follows these conventions: the unit tests (Vitest), the 
 - The other unit tests sit next to the code they test, in `src/`.
 - `src/test-setup.ts` runs before the unit tests and gives jsdom the `<dialog>` behaviour it lacks: opening, closing with a `close` event, and Escape cancelling.
 - `e2e/` holds the end-to-end tests. Each spec imports `test` and `expect` from `e2e/fixtures.ts`, not straight from Playwright: on every page it stands in for `crypto.randomUUID()`, which browsers leave out on the test stack's plain-http address, so each new event gets the next running number as its id, starting at `1` on each page load.
+- `load-test/` holds the k6 load test, run by hand (see the README's Load test section). The test conventions below don't apply to it: it is a load plan with pass rules, not a test of behaviour.
 
 ## Conventions
 
