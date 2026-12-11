@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.23 (2026-12-11)
+
+### Added
+
+- Add notice banner
+
 ## web 1.0.22 (2026-12-11)
 
 ### Added
