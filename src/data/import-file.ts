@@ -1,6 +1,7 @@
 import { isValid, parseISO } from 'date-fns';
 import { SCHEMA_VERSION, type CalendarEvent } from './event-store';
 import { SCHEMA_STEPS, upgradeEvent } from './schema-upgrades';
+import { isCalendarDay } from '../dates/utils';
 
 // Thrown when a file can't be imported, with a message for the user saying what is wrong.
 export class ImportError extends Error {
@@ -37,11 +38,6 @@ export const readImport = (
     });
   }
 };
-
-const isCalendarDay = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  isValid(parseISO(value));
 
 const isTimestamp = (value: unknown): value is string =>
   typeof value === 'string' && isValid(parseISO(value));

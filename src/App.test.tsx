@@ -329,4 +329,26 @@ describe('App frame', () => {
     );
     expect(toolbar.contains(alert)).toBe(false);
   });
+  it.each([
+    ['day', '/day/2026-11-31', '/day/2026-12-07'],
+    ['week', '/week/2026-13-01', '/week/2026-12-07'],
+    ['month', '/month/2026-12-1x', '/month/2026-12-07'],
+  ])(
+    `GIVEN today is Monday 2026-12-07
+    WHEN the app opens a %s view at %s, which isn't a real day
+    THEN it goes to %s
+    AND a notice says the address had no valid date`,
+    async (_view, badAddress, todayAddress) => {
+      // Arrange: the shared setup sets the clock
+
+      // Act
+      await openAt(badAddress);
+
+      // Assert
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        "That address had no valid date, so here's today.",
+      );
+      expect(address().textContent).toBe(todayAddress);
+    },
+  );
 });

@@ -58,3 +58,19 @@ test(`GIVEN the day view of Wednesday 9 December
   // Assert
   await expect(pageHeading(page, 'Thursday 10 December 2026')).toBeVisible();
 });
+
+test(`GIVEN today, Wednesday 9 December
+  WHEN the user edits the address to /day/2026-11-31, a day November doesn't have
+  THEN today's day view shows, with a notice that the address had no valid date`, async ({
+  page,
+}) => {
+  // Act
+  await page.goto('/day/2026-11-31');
+
+  // Assert
+  await expect(pageHeading(page, 'Wednesday 9 December 2026')).toBeVisible();
+  await expect(page).toHaveURL(/\/day\/2026-12-09$/);
+  await expect(page.getByRole('alert')).toContainText(
+    "That address had no valid date, so here's today.",
+  );
+});
