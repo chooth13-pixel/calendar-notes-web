@@ -10,6 +10,7 @@ import { today } from '../dates/today';
 import { isCalendarDay } from '../dates/utils';
 import { CrashBoundary } from './CrashScreen';
 import { DataMenu } from './DataMenu';
+import { NewEventButton } from './NewEventButton';
 import { NoticeBanner, useNotice } from './NoticeBanner';
 import { Toolbar, type View } from './Toolbar';
 
@@ -36,7 +37,16 @@ export const Frame = () => {
   return (
     <>
       <NoticeBanner />
-      <Toolbar view={view} date={params.date} menu={<DataMenu />} />
+      <Toolbar
+        view={view}
+        date={params.date}
+        menu={
+          <>
+            <NewEventButton date={params.date} />
+            <DataMenu />
+          </>
+        }
+      />
       <main className="flex min-h-0 flex-1 flex-col overflow-auto">
         <CrashBoundary resetKey={pathname}>
           <Outlet />
