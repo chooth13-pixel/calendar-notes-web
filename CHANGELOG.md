@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.32 (2026-12-12)
+
+### Added
+
+- Show a crash screen instead of a blank page
+
 ## web 1.0.31 (2026-12-11)
 
 ### Other
