@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.34 (2026-12-14)
+
+### Other
+
+- Use the browser's own event ids in end-to-end tests (test)
+
 ## web 1.0.33 (2026-12-12)
 
 ### Other
