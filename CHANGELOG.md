@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.36 (2026-12-14)
+
+### Added
+
+- Open the app when the web server is off
+
 ## web 1.0.35 (2026-12-14)
 
 ### Changed
