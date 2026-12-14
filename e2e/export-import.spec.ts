@@ -1,5 +1,4 @@
-import { type Browser, type Page } from '@playwright/test';
-import { expect, stubForIds, test } from './fixtures';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 
 type ImportFile = string | { name: string; mimeType: string; buffer: Buffer };
 
@@ -39,7 +38,6 @@ async function chooseImportFile(page: Page, file: ImportFile) {
 async function openOtherBrowser(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
-  await stubForIds(page);
   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
   return { context, page };
 }

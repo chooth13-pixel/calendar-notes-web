@@ -1,5 +1,5 @@
 import { type Response } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test } from '@playwright/test';
 
 const expectSecurityHeaders = (response: Response) => {
   const headers = response.headers();

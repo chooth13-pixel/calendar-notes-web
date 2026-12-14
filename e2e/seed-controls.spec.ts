@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, test } from '@playwright/test';
 
 test(`GIVEN the running web app
   WHEN the front page is opened and has finished loading

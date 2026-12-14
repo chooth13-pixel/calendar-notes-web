@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test } from '@playwright/test';
 
 type View = 'Day' | 'Week' | 'Month';
 const allViews: View[] = ['Day', 'Week', 'Month'];

@@ -83,7 +83,7 @@ An event has these fields:
 
 | Field | What it holds |
 |---|---|
-| `id` | Made by the store with `crypto.randomUUID()`, which browsers offer only on HTTPS or `localhost` pages. The end-to-end tests stand in for it with running numbers, `1`, `2` and so on (see `TESTS.md`) |
+| `id` | Made by the store with `crypto.randomUUID()`, which browsers offer only on HTTPS or `localhost` pages |
 | `title` | Required |
 | `date` | A calendar day as text, such as `2026-11-03`. It is never turned into a moment in time, so it stays the same day in every time zone |
 | `notes`, `color` | Optional |
@@ -355,13 +355,13 @@ Each timing runs 5 times. The output gives the middle result of each next to the
 BASE_URL=<address> npm run time:views
 ```
 
-To time a fresh test stack, start it with `calendar-notes-gitops`'s `test-stack.sh`, which creates the stack, runs one command and wipes the stack afterwards, pass or fail. The test stack answers at `localhost:8081`. From the folder holding both repos, with this repo checked out next to `calendar-notes-gitops` as `web`:
+To time a fresh test stack, start it with `calendar-notes-gitops`'s `test-stack.sh`, which creates the stack, runs one command and wipes the stack afterwards, pass or fail. The test stack answers at `https://localhost:8081`, through the https proxy that `calendar-notes-platform` installs. From the folder holding both repos, with this repo checked out next to `calendar-notes-gitops` as `web`:
 
 ```sh
-cd gitops && PIPELINE_KUBECONFIG=<key-file> ./scripts/test-stack.sh sh -c 'cd ../web && BASE_URL=http://localhost:8081 npm run time:views'
+cd gitops && PIPELINE_KUBECONFIG=<key-file> PIPELINE_CERTIFICATE=<cert-dir>/calendar-notes.crt ./scripts/test-stack.sh sh -c 'cd ../web && BASE_URL=https://localhost:8081 npm run time:views'
 ```
 
-`<key-file>` is the pipelines' login, made by `calendar-notes-infra`. When `kubectl` is not on the `PATH`, name it in `KUBECTL`. The stack runs the web version pinned on `calendar-notes-gitops`'s `main`, so check that version before comparing runs.
+`<key-file>` is the pipelines' login, made by `calendar-notes-infra`, and `<cert-dir>/calendar-notes.crt` is the https certificate the proxy serves, made as `calendar-notes-platform`'s README describes. When `kubectl` is not on the `PATH`, name it in `KUBECTL`. The stack runs the web version pinned on `calendar-notes-gitops`'s `main`, so check that version before comparing runs.
 
 ### Import timing
 `view-timing/import.spec.ts` times importing an export file of 5,000 events, then one of 20,000, about eight years of a busy calendar. Before each import it writes as many events straight into the app's browser storage, so the import has to replace them all, and it slows the processor 4 times as above. The app asks before it replaces the stored events, so each import is timed in two parts that leave out the time a person takes to answer:
@@ -378,7 +378,7 @@ BASE_URL=<address> npm run time:views -- import.spec.ts
 To time only the import on a fresh test stack, set up as above:
 
 ```sh
-cd gitops && PIPELINE_KUBECONFIG=<key-file> ./scripts/test-stack.sh sh -c 'cd ../web && BASE_URL=http://localhost:8081 npm run time:views -- import.spec.ts'
+cd gitops && PIPELINE_KUBECONFIG=<key-file> PIPELINE_CERTIFICATE=<cert-dir>/calendar-notes.crt ./scripts/test-stack.sh sh -c 'cd ../web && BASE_URL=https://localhost:8081 npm run time:views -- import.spec.ts'
 ```
 
 The timings depend on the machine, so compare runs made on the same machine.

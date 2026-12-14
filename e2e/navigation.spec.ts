@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test } from '@playwright/test';
 
 const pageHeading = (page: Page, label: string) =>
   page.getByRole('heading', { level: 1, name: label });
