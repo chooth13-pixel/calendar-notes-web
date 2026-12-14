@@ -12,6 +12,7 @@ The React app, served by nginx. It owns the seed data.
   - [Export](#export)
   - [Seed data](#seed-data)
 - [Screens](#screens)
+- [Offline opening](#offline-opening)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
   - [Starting on a test branch](#starting-on-a-test-branch)
@@ -53,7 +54,7 @@ The script tests use bats, kept as git submodules in `scripts/tests/`. Clone wit
 
 The app's `format:check` and `format` leave `.sh` files out. Only the two pipeline commands load the shell plugin.
 
-`package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
+`package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. The same entry gives `workbox-build` `glob` 15, as its own `glob` 11 needs `minimatch` 10 and finds no files with 11. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
 
 ### Allow list
 `npm run audit` runs `scripts/audit-check.js`, which runs `npm audit` and lists each advisory (vulnerability) once, with its severity and package. A package that is flagged only because it pulls in a flagged package isn't listed again.
@@ -176,6 +177,13 @@ The screens are checked for accessibility on every end-to-end run. `e2e/accessib
 Dates are calendar days, held as `YYYY-MM-DD` text. To show one, read it with date-fns `parseISO`, which reads a date-only string as a local date, and format it with date-fns `format`, which gives the same text in every browser. `new Date('YYYY-MM-DD')` reads the string as UTC, and `Intl.DateTimeFormat` output differs between browsers and Node.
 
 An event's colour is set with an inline style, not a class name: Tailwind keeps only the class names it finds written out in full, so a name pieced together at run time gets no style.
+
+## Offline opening
+The app opens even when the web server doesn't answer, such as while the cluster is stopped. A service worker, built by [vite-plugin-pwa](https://vite-pwa-org.netlify.app) with Workbox, keeps the page, its script and its styles in the browser on the first visit. After that, the browser opens the app from that copy, and the events come from browser storage as always. Every address opens the page, as on the server, so a bookmarked view works offline too. Nothing is kept while developing (`npm run dev`); only a real build makes the worker.
+
+`AppUpdate` in `src/views/` registers the worker from the app's own script, as the content security policy refuses an inline script, and looks for a new version every hour as well as on each page load. A new version downloads in the background and then waits: the notice banner (`NoticeBanner`) shows "A new version of Calendar Notes is ready." with **Reload**, and nothing changes until Reload is tapped, so an edit in progress is never lost. An error covers the update notice, which shows again once the error is closed. nginx sends the worker file, `sw.js`, with `no-cache`, like the page, so the browser always checks it for a new version.
+
+The `offline` end-to-end test cuts the network after a visit, then checks that the app opens with its events, that a view's address opens, and that adding, editing and deleting still work across offline reloads. Browsers allow a service worker only on https or `localhost`, so the test runs against the test stack's https address.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see Starting on a test branch). It can also be run by hand from the root of this repo, on a test branch:

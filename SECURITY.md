@@ -27,4 +27,4 @@ nginx sends three security headers with every response, set once in `nginx.conf`
 - `X-Content-Type-Options: nosniff`: browsers use the file type nginx sends and never guess another, so a file can't be run as a script by mistake.
 - `Referrer-Policy: no-referrer`: no address is passed on when a link is followed, as the app links nowhere outside.
 
-A section of `nginx.conf` that sets its own header, such as the cache headers, keeps these too, through `add_header_inherit merge`. The `security-headers` end-to-end test checks the headers on the page and the script, and that the browser blocks nothing while an event is added.
+A section of `nginx.conf` that sets its own header, such as the cache headers, keeps these too, through `add_header_inherit merge`. The `security-headers` end-to-end test checks the headers on the page, the script and the service worker file, and that the browser blocks nothing while an event is added and the service worker starts.

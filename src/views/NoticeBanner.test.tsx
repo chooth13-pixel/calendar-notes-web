@@ -18,6 +18,26 @@ const Raiser = ({ message }: { message: string }) => {
   );
 };
 
+const onReload = vi.fn();
+
+// Stands in for the component that raises the update notice once a new version is waiting.
+const UpdateRaiser = () => {
+  const { show } = useNotice();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        show('A new version is ready.', {
+          kind: 'update',
+          action: { label: 'Reload', run: onReload },
+        })
+      }
+    >
+      Raise update
+    </button>
+  );
+};
+
 const renderPage = () =>
   render(
     <NoticeProvider>
@@ -26,6 +46,7 @@ const renderPage = () =>
         <section>
           <Raiser message="Disk full" />
           <Raiser message="Bad file" />
+          <UpdateRaiser />
         </section>
       </main>
     </NoticeProvider>,
@@ -34,6 +55,7 @@ const renderPage = () =>
 describe('NoticeBanner', () => {
   afterEach(() => {
     cleanup();
+    onReload.mockClear();
     vi.useRealTimers();
   });
 
@@ -95,5 +117,114 @@ describe('NoticeBanner', () => {
 
     // Assert
     expect(screen.getByRole('alert').textContent).toMatch('Disk full');
+  });
+
+  it(`GIVEN no notice is on show
+    WHEN the update notice is raised
+    THEN the banner shows it as a status, not an alert, with a Reload button`, () => {
+    // Arrange
+    renderPage();
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Raise update' }));
+
+    // Assert
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(
+      'A new version is ready.',
+    );
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+  });
+
+  it(`GIVEN the update notice shows
+    WHEN Reload is clicked
+    THEN its action runs once`, () => {
+    // Arrange
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise update' }));
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+
+    // Assert
+    expect(onReload).toHaveBeenCalledOnce();
+  });
+
+  it(`GIVEN the update notice shows
+    WHEN an error is raised
+    THEN the error covers the update notice`, () => {
+    // Arrange
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise update' }));
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Raise Disk full' }));
+
+    // Assert
+    expect(screen.getByRole('alert').textContent).toMatch('Disk full');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it(`GIVEN an error covers the update notice
+    WHEN the error's × button is clicked
+    THEN the update notice shows again, with Reload`, () => {
+    // Arrange
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raise Disk full' }));
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Close notice' }));
+
+    // Assert
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(
+      'A new version is ready.',
+    );
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
+  });
+
+  it(`GIVEN an error shows
+    WHEN the update notice is raised
+    THEN the update notice replaces the error`, () => {
+    // Arrange
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise Disk full' }));
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Raise update' }));
+
+    // Assert
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(
+      'A new version is ready.',
+    );
+  });
+
+  it(`GIVEN only the update notice shows
+    WHEN its × button is clicked
+    THEN no notice shows`, () => {
+    // Arrange
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise update' }));
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Close notice' }));
+
+    // Assert
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it(`GIVEN no notice is on show
+    WHEN an error notice is raised
+    THEN it offers no action button`, () => {
+    // Arrange
+    renderPage();
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Raise Disk full' }));
+
+    // Assert
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
   });
 });

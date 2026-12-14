@@ -45,7 +45,9 @@ test(`GIVEN the web server
 
 test(`GIVEN the app under its content security policy
   WHEN the user adds an event with a color
-  THEN the browser blocks nothing`, async ({ page }) => {
+  THEN the browser blocks nothing, the service worker included`, async ({
+  page,
+}) => {
   // Arrange
   // The browser fires securitypolicyviolation for each thing the policy blocks, so the page keeps a list of them for the test to read.
   await page.addInitScript(() => {
@@ -72,8 +74,28 @@ test(`GIVEN the app under its content security policy
   await expect(
     wednesday.getByRole('article', { name: 'Dentist' }),
   ).toBeVisible();
+  // The app registers its service worker on load, so waiting for it covers the worker under the same policy.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
   const blocked = await page.evaluate(
     () => (window as unknown as { blocked: string[] }).blocked,
   );
   expect(blocked).toEqual([]);
+});
+
+test(`GIVEN the web server
+  WHEN the browser fetches the service worker file
+  THEN the file arrives with the security headers
+  AND a no-cache header, so a new version is found at once`, async ({
+  page,
+}) => {
+  // Act
+  // The browser fetches the file, not Playwright's own request client, as only the browser trusts the test stack's certificate.
+  const response = await page.goto('/sw.js');
+
+  // Assert
+  expect(response).not.toBeNull();
+  expectSecurityHeaders(response!);
+  expect(response!.headers()['cache-control']).toBe('no-cache');
 });

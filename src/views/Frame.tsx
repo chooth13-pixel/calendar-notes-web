@@ -8,6 +8,7 @@ import {
 } from 'react-router';
 import { today } from '../dates/today';
 import { isCalendarDay } from '../dates/utils';
+import { AppUpdate } from './AppUpdate';
 import { CrashBoundary } from './CrashScreen';
 import { DataMenu } from './DataMenu';
 import { NewEventButton } from './NewEventButton';
@@ -36,6 +37,7 @@ export const Frame = () => {
   if (!isCalendarDay(params.date)) return <GoToToday view={view} />;
   return (
     <>
+      <AppUpdate />
       <NoticeBanner />
       <Toolbar
         view={view}
