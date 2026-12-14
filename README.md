@@ -298,7 +298,7 @@ A run started by a hook takes `CLIFF` from that setting when it is not already s
 ## Image
 The web repo is packaged as an image: a `Dockerfile` builds it, and nginx serves it on port 80. Needs Docker and a local image registry at `localhost:5001`.
 
-nginx sends text files compressed with gzip, at level 5, to browsers that ask for it: the page, scripts, styles, JSON and SVG. The `compression` end-to-end test checks that the app's script arrives compressed.
+Text files are sent compressed: the page, scripts, styles, JSON and SVG. The build makes a ready-made Brotli (`.br`) and gzip (`.gz`) copy of each one at the highest level, with `vite-plugin-compression2`, and nginx sends the copy as it is: Brotli, which is smaller, to browsers that accept it, otherwise gzip, and the plain file to browsers that accept neither. A text file without a ready-made copy is compressed as it is sent, at level 5, with Brotli or gzip in the same order. Sending ready-made `.br` files needs nginx's Brotli module, which nginx's own image lacks, so the image uses Alpine's nginx package and its Brotli module package (see Base image). The `compression` end-to-end test checks each of the three answers, and that the compressed files arrive as built.
 
 nginx also sends security headers with every response, such as a content security policy that allows only the app's own files. See `SECURITY.md`. The `security-headers` end-to-end test checks them.
 
@@ -312,11 +312,11 @@ The pipeline gives each image its version (see Pipeline). A version has three nu
 - A version that reached `main` is never reused. A run that tags its commit but ends before `main` moves removes the tag again, so the next run, on the same commit or a new one, uses the same version. When `calendar-notes-gitops`'s end-to-end tests failed, that repo's image cleanup frees the version's names in the registry too. The run fails when the registry already has the version it worked out.
 
 ### Base image
-The image that ships is built on nginx's 1.30 alpine line, `nginx:1.30-alpine`, with no digest. Each build runs with `--pull`, so it checks the registry for a newer image in the line and downloads it only when there is one. The same commit can then build on a different base over time.
+The image that ships is built on Alpine's 3.25 line, `alpine:3.25`, with no digest, and installs nginx and its Brotli module from Alpine's own packages, nginx 1.30 in this line. Alpine's packages are used rather than nginx's image because nginx's image has no Brotli module. Each build runs with `--pull`, so it checks the registry for a newer image in the line and downloads it only when there is one. The same commit can then build on a different base over time.
 
 The build also runs `apk upgrade`, so the system packages inside the image can be newer than the base. The pipeline passes the day's date in UTC to the build as `UPGRADE_DAY`, just before that step, so the upgrade runs again on the first build of each day, and later builds that day reuse its result. Package fixes then arrive within a day, without waiting for a new base image. The test image's `apt-get upgrade` step works the same way. The build stage's node image is not pinned either, because it is not part of the image that ships.
 
-A move to another nginx line, such as 1.32, changes the `FROM` line of the final stage, and is committed on its own.
+A move to another Alpine line, such as 3.26, changes the `FROM` line of the final stage, and the nginx version comes with it, so check that line's nginx version first. The move is committed on its own.
 
 ### Versions
 List the versions given out so far, newest first:
