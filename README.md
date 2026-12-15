@@ -35,6 +35,8 @@ npm run dev
 
 The script tests use bats, kept as git submodules in `scripts/tests/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
 
+Developing needs only this repo: the dev server, `npm run check` and `npm run test:scripts` run with Node alone. Releasing a version needs the rest of the setup: the pipeline hands each version to `calendar-notes-gitops`, which tests it in a throwaway test stack in the cluster that `calendar-notes-infra` builds, behind the https proxy that `calendar-notes-platform` installs, with Docker, the local image registry and the certificate in place (see Pipeline).
+
 ## npm scripts
 | Command | What it does |
 |---|---|
