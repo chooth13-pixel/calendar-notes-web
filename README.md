@@ -13,6 +13,7 @@ The React app, served by nginx. It owns the seed data.
   - [Seed data](#seed-data)
 - [Screens](#screens)
 - [Offline opening](#offline-opening)
+- [Code reference](#code-reference)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
   - [Starting on a test branch](#starting-on-a-test-branch)
@@ -40,11 +41,13 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 ## npm scripts
 | Command | What it does |
 |---|---|
-| `npm run check` | Runs the checks of pipeline stages 0 to 2 by hand, in the same order, on any branch, and stops at the first failure: `format:check:pipeline`, `format:check`, `typecheck`, `lint`, `audit`, `test:scripts` and `test`. It builds nothing and moves nothing, so it suits work on `dev`. Keep it in step with the pipeline's stages 0 to 2 when either changes |
+| `npm run check` | Runs the checks of pipeline stages 0 to 2 by hand, in the same order, on any branch, and stops at the first failure: `format:check:pipeline`, `format:check`, `typecheck`, `lint`, `docs:check`, `audit`, `test:scripts` and `test`. It builds nothing and moves nothing, so it suits work on `dev`. Keep it in step with the pipeline's stages 0 to 2 when either changes |
 | `npm run format:check` | Checks the code layout with Prettier and changes nothing. Markdown is left out |
 | `npm run format` | Fixes the code layout in place |
 | `npm run typecheck` | Type check with TypeScript |
 | `npm run lint` | Lint, plus code analysis (sonarjs) and risky-code checks (security) |
+| `npm run docs` | Rebuilds the code reference in `reference/` from the doc comments (see Code reference) |
+| `npm run docs:check` | Fails when an export has no doc comment, when TypeDoc warns, or when the committed `reference/` differs from a fresh build, naming each page that differs |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the allow list, and shows the rest |
 | `npm test` | Unit tests with Vitest, with a coverage report. It also runs the tests of the scripts in `scripts/` |
 | `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see Script tests below). Shows each test file's passed and failed counts, followed by only its failed tests, with why they failed, and last the total. `npm run test:scripts -- --formatter tap` lists every test. Without the bats submodules, it skips them with a warning and passes, but in the pipeline it fails |
@@ -56,7 +59,7 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 
 The app's `format:check` and `format` leave `.sh` files out. Only the two pipeline commands load the shell plugin.
 
-`package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. The same entry gives `workbox-build` `glob` 15, as its own `glob` 11 needs `minimatch` 10 and finds no files with 11. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean.
+`package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix. `typescript-eslint` and `eslint-plugin-sonarjs` still ask for version 10. The same entry gives `workbox-build` `glob` 15, as its own `glob` 11 needs `minimatch` 10 and finds no files with 11. Remove the entry once both ask for version 11 or later, and check with `npm audit` that it stays clean. TypeDoc gets `minimatch` 10 of its own, as it fails with 11; `npm run audit` shows that copy's two moderate findings, which don't block, as TypeDoc only matches the patterns in `typedoc.json`. Remove that part once TypeDoc works with 11.
 
 ### Allow list
 `npm run audit` runs `scripts/audit-check.js`, which runs `npm audit` and lists each advisory (vulnerability) once, with its severity and package. A package that is flagged only because it pulls in a flagged package isn't listed again.
@@ -186,6 +189,13 @@ The app opens even when the web server doesn't answer, such as while the cluster
 `AppUpdate` in `src/views/` registers the worker from the app's own script, as the content security policy refuses an inline script, and looks for a new version every hour as well as on each page load. A new version downloads in the background and then waits: the notice banner (`NoticeBanner`) shows "A new version of Calendar Notes is ready." with **Reload**, and nothing changes until Reload is tapped, so an edit in progress is never lost. An error covers the update notice, which shows again once the error is closed. nginx sends the worker file, `sw.js`, with `no-cache`, like the page, so the browser always checks it for a new version.
 
 The `offline` end-to-end test cuts the network after a visit, then checks that the app opens with its events, that a view's address opens, and that adding, editing and deleting still work across offline reloads. Browsers allow a service worker only on https or `localhost`, so the test runs against the test stack's https address.
+
+## Code reference
+The code reference in [`reference/`](reference/README.md) lists every export in `src/`, except tests, with what it does and how to call it. [TypeDoc](https://typedoc.org) builds it as Markdown pages, through `typedoc-plugin-markdown`, from the JSDoc comments (`/** ... */`) above each export, so it follows the code. Its settings are in `typedoc.json`.
+
+Each export gets a JSDoc comment for callers: what it does, with `@example` for how to call it, and `@param` or `@returns` only where the names and types don't say enough. A comment that gives a reason the code can't show starts with "Reason: ".
+
+After changing an export or its comment, rebuild the reference with `npm run docs` and commit `reference/` with the change. `npm run docs:check`, part of `npm run check` and the pipeline's quick checks, fails on an export with no doc comment, on any other TypeDoc warning, or when the committed reference is out of date. The reference leaves out source line links, so a change inside a function doesn't make it out of date.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see Starting on a test branch). It can also be run by hand from the root of this repo, on a test branch:

@@ -13,9 +13,17 @@ interface CalendarDb extends DBSchema {
 
 const DB_NAME = 'calendar-notes';
 
+/**
+ * The event store kept in the browser's IndexedDB, in the `events` store of the `calendar-notes` database.
+ */
 export class IndexedDbEventStore implements EventStore {
   private constructor(private readonly db: IDBPDatabase<CalendarDb>) {}
 
+  /**
+   * Opens the database, creating it or upgrading its events to the schema's major version first; rejects, keeping the old data, when an upgrade step fails.
+   * @param options - The schema version and upgrade steps to use; tests give their own.
+   * @example const store = await IndexedDbEventStore.open()
+   */
   static async open({
     schemaVersion = SCHEMA_VERSION,
     steps = SCHEMA_STEPS,
@@ -50,7 +58,7 @@ export class IndexedDbEventStore implements EventStore {
         }
       } catch (error) {
         console.error(error);
-        // openDB already rejects with the abort, so the transaction's own done promise is not needed.
+        // Reason: openDB already rejects with the abort, so the transaction's own done promise is not needed.
         tx.done.catch(() => undefined);
         tx.abort();
       }
@@ -79,7 +87,7 @@ export class IndexedDbEventStore implements EventStore {
   }
 
   async update(id: string, changes: Partial<NewEvent>): Promise<CalendarEvent> {
-    // Note: In a idb transaction only await the transaction operation, awaiting another async operation will cause transaction to fail with TransactionInactiveError
+    // Reason: an IndexedDB transaction closes as soon as the code awaits anything else, failing with TransactionInactiveError, so only its own operations are awaited.
     const tx = this.db.transaction('events', 'readwrite');
     const event = await tx.store.get(id);
     if (!event) throw new Error('Event not found');
@@ -101,8 +109,6 @@ export class IndexedDbEventStore implements EventStore {
     await this.db.clear('events');
   }
 
-  // Swaps every stored event for these, as they are, in one transaction, so a failure keeps the old events.
-  // Use it as: await store.replaceAll(readImport(await file.text()))
   async replaceAll(events: CalendarEvent[]): Promise<void> {
     const tx = this.db.transaction('events', 'readwrite');
     await tx.store.clear();

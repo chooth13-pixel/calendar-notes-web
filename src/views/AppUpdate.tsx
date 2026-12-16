@@ -2,12 +2,12 @@ import { useEffect } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useNotice } from './NoticeBanner';
 
-// The browser looks for a new service worker only when a page loads, and the app can stay open for days without one, so it also looks every hour.
+// Reason: the browser looks for a new service worker only when a page loads, and the app can stay open for days without one, so it also looks every hour.
 const updateCheckMs = 60 * 60 * 1000;
 
 /**
  * Registers the service worker that keeps the app's files for offline use, and raises an update notice with Reload once a new version is waiting. Nothing changes until Reload is tapped, so an edit in progress is never lost.
- * Use it as `<AppUpdate />`, once, below the `NoticeProvider`.
+ * @example <AppUpdate /> // once, below the NoticeProvider
  */
 export const AppUpdate = () => {
   const { show } = useNotice();

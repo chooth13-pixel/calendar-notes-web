@@ -340,6 +340,7 @@ quick_checks() {
   step "Format check" npm run --silent format:check
   step "Type check" npm run --silent typecheck
   step "Lint and code analysis" npm run --silent lint
+  step "Code reference check" npm run --silent docs:check
   step "Security scan of the libraries" npm run --silent audit
   step "Script tests" env REQUIRE_BATS=1 npm run --silent test:scripts
 }

@@ -1,4 +1,4 @@
-// jsdom has no pop-up dialogs yet, so this stand-in gives <dialog> the browser behaviour the app uses: opening, closing with a close event, and Escape cancelling.
+// Reason: jsdom has no pop-up dialogs yet, so this stand-in gives <dialog> the browser behaviour the app uses: opening, closing with a close event, and Escape cancelling.
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.open = true;

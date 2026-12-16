@@ -1,5 +1,3 @@
-// Shows the 6-week grid of the month holding the date, each cell named by its short date, such as "Wed 9 Dec".
-
 import { format, parseISO } from 'date-fns';
 import { useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
@@ -14,7 +12,10 @@ import { fitEntries } from './fit-entries';
 const section =
   'flex min-h-0 min-w-0 cursor-pointer flex-col overflow-hidden bg-amber-50 aria-[current=date]:bg-golden data-[outside-month]:bg-gray-50 data-[outside-month]:text-gray-500';
 
-// Use it as: <MonthView date="2026-12-09" />
+/**
+ * The month page: the 6-week grid of the month holding the date, each cell named by its short date, such as "Wed 9 Dec". Each cell shows as many events as fit, then a "+N more" link to its day.
+ * @example <MonthView date="2026-12-09" />
+ */
 export const MonthView = ({ date }: { date: string }) => {
   const currentMonth = parseISO(date).getMonth();
   const { data: monthEvents = {} } = useMonthEventsFor(date);

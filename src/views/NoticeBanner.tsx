@@ -6,27 +6,58 @@ import {
   type ReactNode,
 } from 'react';
 
-type NoticeKind = 'error' | 'update';
-type NoticeAction = { label: string; run: () => void };
-type Notice = { message: string; kind: NoticeKind; action?: NoticeAction };
+/**
+ * What a notice is about: an error, or a new version of the app.
+ */
+export type NoticeKind = 'error' | 'update';
 
-type Notices = {
+/**
+ * A notice's button.
+ */
+export type NoticeAction = {
+  label: string;
+  /** Runs when the button is tapped. */
+  run: () => void;
+};
+
+/**
+ * A notice on show.
+ */
+export type Notice = {
+  message: string;
+  kind: NoticeKind;
+  action?: NoticeAction;
+};
+
+/**
+ * What {@link useNotice} returns.
+ */
+export type Notices = {
+  /** The notice on show: the error if there is one, otherwise the update notice. */
   notice: Notice | null;
+  /** Raises a notice, an error unless `kind` says otherwise. */
   show: (
     message: string,
     options?: { kind?: NoticeKind; action?: NoticeAction },
   ) => void;
+  /** Drops the error notice, keeping any update notice. */
   clear: () => void;
+  /** Drops the notice on show. */
   close: () => void;
 };
 
 const NoticeContext = createContext<Notices | null>(null);
 
-/** Holds the notices, so any component below it can raise or clear one with `useNotice()`. An error covers an update notice, which shows again once the error closes, so a waiting new version is never lost; a new error replaces an older one, and a new update notice replaces whatever shows. */
+/**
+ * Holds the notices, so any component below it can raise or clear one with `useNotice()`.
+ *
+ * An error covers an update notice, which shows again once the error closes, so a waiting new version is never lost; a new error replaces an older one, and a new update notice replaces whatever shows.
+ * @example <NoticeProvider><App /></NoticeProvider>
+ */
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const [error, setError] = useState<Notice | null>(null);
   const [update, setUpdate] = useState<Notice | null>(null);
-  // Kept the same across renders, so a component can raise a notice from an effect without raising it again on every render.
+  // Reason: kept the same across renders, so a component can raise a notice from an effect without raising it again on every render.
   const show = useCallback<Notices['show']>(
     (message, { kind = 'error', action } = {}) => {
       if (kind === 'error') {
@@ -54,7 +85,8 @@ export const NoticeProvider = ({ children }: { children: ReactNode }) => {
 
 /**
  * Raises a notice, or clears the error notice. A notice is an error unless its kind says otherwise, and may offer one action button.
- * Use it as `const { show, clear } = useNotice(); show("That file isn't a Calendar Notes export.");`, or `show('A new version is ready.', { kind: 'update', action: { label: 'Reload', run: reload } })`
+ * @example const { show, clear } = useNotice(); show("That file isn't a Calendar Notes export.");
+ * @example show('A new version is ready.', { kind: 'update', action: { label: 'Reload', run: reload } })
  */
 export const useNotice = () => {
   const notices = useContext(NoticeContext);
@@ -64,13 +96,16 @@ export const useNotice = () => {
   return notices;
 };
 
-// An error interrupts a screen reader at once, while an update waits for a pause, as it is good news rather than a problem.
+// Reason: an error interrupts a screen reader at once, while an update waits for a pause, as it is good news rather than a problem.
 const looks: Record<NoticeKind, { role: string; colors: string }> = {
   error: { role: 'alert', colors: 'bg-red-700 text-white' },
   update: { role: 'status', colors: 'bg-amber-100 text-amber-950' },
 };
 
-/** The full-width banner at the top of the page, red for an error and amber for an update. It shows the error if there is one, otherwise the update notice, and × closes the one on show. */
+/**
+ * The full-width banner at the top of the page, red for an error and amber for an update. It shows the error if there is one, otherwise the update notice, and × closes the one on show.
+ * @example <NoticeBanner />
+ */
 export const NoticeBanner = () => {
   const { notice, close } = useNotice();
   if (notice === null) return null;

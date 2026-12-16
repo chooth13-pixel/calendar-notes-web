@@ -4,6 +4,9 @@ import { dayLabel, monthLabel, weekLabel } from '../dates/labels';
 import { shiftDate, shiftMonth } from '../dates/shift';
 import { today } from '../dates/today';
 
+/**
+ * The calendar view a page shows.
+ */
 export type View = 'day' | 'week' | 'month';
 
 const button =
@@ -12,7 +15,10 @@ const heading = 'ml-2 font-serif text-xl font-medium text-orange-900';
 const tab =
   'px-4 py-1 text-orange-900 hover:bg-orange-50 aria-[current=page]:bg-orange-700 aria-[current=page]:text-white';
 
-/** The page's header. `menu` shows at its right end, after the view tabs. */
+/**
+ * The page's header: Today, previous and next buttons, the heading for the view's date, the view tabs, and `menu` at its right end.
+ * @example <Toolbar view="week" date="2026-12-09" menu={<DataMenu />} />
+ */
 export const Toolbar = ({
   view,
   date,

@@ -6,8 +6,10 @@ import { monthDays } from '../dates/month';
 import { firstOfMonth } from '../dates/utils';
 import { useEventStore } from './event-store-context';
 
-// Loads the events of the month grid holding the date in one read, keyed by each of its 42 days.
-// Use it as: const { data: monthEvents = {} } = useMonthEventsFor('2026-12-09');
+/**
+ * Loads the events of the month grid holding the date in one read, keyed by each of its 42 days, holidays first.
+ * @example const { data: monthEvents = {} } = useMonthEventsFor('2026-12-09');
+ */
 export const useMonthEventsFor = (
   date: string,
 ): UseQueryResult<Record<string, CalendarEvent[]>> => {

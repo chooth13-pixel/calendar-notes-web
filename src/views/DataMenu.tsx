@@ -11,7 +11,12 @@ import { useNotice } from './NoticeBanner';
 const button =
   'rounded border border-orange-300 bg-white px-3 py-1 text-orange-900 hover:bg-orange-50';
 
-/** The toolbar's Data menu, with Export, which saves every stored event to a file. Tests pass their own `download`. */
+/**
+ * The toolbar's Data menu: Export saves every stored event to a file, and Import replaces them with a file's events once the user confirms.
+ * @param props - The menu's options.
+ * @param props.download - Saves the export file; tests give their own.
+ * @example <DataMenu />
+ */
 export const DataMenu = ({
   download = downloadFile,
 }: {
@@ -38,7 +43,7 @@ export const DataMenu = ({
   const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
     notice.clear();
     const file = event.target.files?.[0];
-    // Cleared so choosing the same file again still fires a change.
+    // Reason: cleared so choosing the same file again still fires a change.
     event.target.value = '';
     if (!file) return;
 

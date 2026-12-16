@@ -14,6 +14,10 @@ const monthEvents: Omit<NewEvent, 'date'>[] = [
   { title: 'Parents visit', color: 'blue' },
 ];
 
+/**
+ * Returns sample events for trying out the views: a busy week holding the given day, with a long title and two holidays, and two or three events in each other week of its month grid.
+ * @example sampleEvents(new Date())
+ */
 export function sampleEvents(today: Date): NewEvent[] {
   const monday = parseISO(mondayOf(dateToString(today)));
   const events: Omit<NewEvent, 'date'>[] = [
@@ -50,7 +54,7 @@ export function sampleEvents(today: Date): NewEvent[] {
     date: dateToString(addDays(monday, index % 7)),
   }));
   const week = weekDays(dateToString(monday));
-  // Every third day of the month grid outside this week, so each of its other weeks gets two or three events.
+  // Reason: taking every third day of the month grid outside this week gives each of its other weeks two or three events.
   const restOfMonth = monthDays(dateToString(today))
     .filter((day) => !week.includes(day))
     .filter((_day, index) => index % 3 === 0)

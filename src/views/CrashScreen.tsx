@@ -4,7 +4,7 @@ import { today } from '../dates/today';
 
 const views = ['day', 'week', 'month'];
 
-// Read from the browser's own address rather than the router, as the router itself may be what broke.
+// Reason: read from the browser's own address rather than the router, as the router itself may be what broke.
 const viewInAddress = () => {
   const first = window.location.pathname.split('/')[1];
   return views.includes(first) ? first : 'day';
@@ -12,7 +12,9 @@ const viewInAddress = () => {
 
 /**
  * The message shown in place of a screen that broke while drawing, with a way to try again and a way to today. React logs the error to the console.
- * Use it as the fallback of an error boundary, or through `CrashBoundary`.
+ * @example <ErrorBoundary fallbackRender={() => <CrashScreen />}>...</ErrorBoundary> // or through CrashBoundary
+ * @param props - The screen's options.
+ * @param props.reload - Reloads the page; tests give their own.
  */
 export const CrashScreen = ({
   reload = () => window.location.reload(),
@@ -30,7 +32,7 @@ export const CrashScreen = ({
       >
         Reload
       </button>
-      {/* A full page load, so it works even when the app's own navigation is what broke. */}
+      {/* Reason: a full page load works even when the app's own navigation is what broke. */}
       <a
         href={`/${viewInAddress()}/${today()}`}
         className="rounded border border-gray-300 px-3 py-1"
@@ -43,7 +45,7 @@ export const CrashScreen = ({
 
 /**
  * Shows `CrashScreen` in place of its children when they throw while drawing, and tries them again when `resetKey` changes, such as on a new address.
- * Use it as `<CrashBoundary resetKey={pathname}><Outlet /></CrashBoundary>`
+ * @example <CrashBoundary resetKey={pathname}><Outlet /></CrashBoundary>
  */
 export const CrashBoundary = ({
   resetKey,

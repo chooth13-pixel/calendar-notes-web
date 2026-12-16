@@ -8,9 +8,11 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "docs": "typedoc",
+    "docs:check": "node scripts/docs-check.js",
     "audit": "node scripts/audit-check.js",
     "hooks:on": "git config core.hooksPath .githooks && git config branch.main.mergeoptions --no-ff",
-    "check": "npm run format:check:pipeline && npm run format:check && npm run typecheck && npm run lint && npm run audit && npm run test:scripts && npm test",
+    "check": "npm run format:check:pipeline && npm run format:check && npm run typecheck && npm run lint && npm run docs:check && npm run audit && npm run test:scripts && npm test",
     "test": "vitest run --coverage",
     "test:scripts": "scripts/script-tests.sh",
     "test:e2e": "playwright test",
@@ -52,6 +54,8 @@
     "jsdom": "^31.0.0",
     "prettier": "3.10.1",
     "prettier-plugin-sh": "0.20.2",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",
     "vite": "^8.3.7",
@@ -61,6 +65,9 @@
   },
   "overrides": {
     "minimatch": "^11.0.8",
+    "typedoc": {
+      "minimatch": "^10.2.6"
+    },
     "workbox-build": {
       "glob": "^15.0.3"
     }
