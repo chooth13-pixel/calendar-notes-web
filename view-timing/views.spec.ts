@@ -11,7 +11,8 @@ const markMs = 200;
 type View = 'day' | 'week' | 'month';
 const tabLabel = (view: View) => view[0].toUpperCase() + view.slice(1);
 
-// Each view's toolbar has its own "Previous <view>" link, so the link says which view is showing; its cards show once the events have been read.
+// Waits until the view's cards show, which happens once the events have been read.
+// Reason: each view's toolbar has its own "Previous <view>" link, so the link says which view is showing.
 const waitForCards = (page: Page, view: View, since: string) =>
   page.waitForFunction(
     ({ label, since }) => {
@@ -38,7 +39,8 @@ async function firstLoad(page: Page, day: string) {
   return Number(await elapsed.jsonValue());
 }
 
-// Opens another view fresh, so nothing of the target view is cached, then taps the target view's tab.
+// Opens another view fresh, then taps the target view's tab.
+// Reason: nothing of the target view is then cached.
 async function switchTo(page: Page, day: string, view: View) {
   const from: View = view === 'day' ? 'week' : 'day';
   await page.goto(`/${from}/${day}`);
@@ -57,7 +59,7 @@ async function switchTo(page: Page, day: string, view: View) {
 }
 
 test(`time each view with ${eventCount} events stored`, async ({ page }) => {
-  // The busy events fall on weekdays only, so at a weekend the timing uses the Friday before, which has cards to wait for.
+  // Reason: the busy events fall on weekdays only, so at a weekend the timing uses the Friday before, which has cards to wait for.
   const now = new Date();
   const day = format(isWeekend(now) ? previousFriday(now) : now, 'yyyy-MM-dd');
   await page.goto(`/day/${day}`);

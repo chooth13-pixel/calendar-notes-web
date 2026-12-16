@@ -29,7 +29,7 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
-  // Scripts, the Playwright tests and the view timing run in Node, not the browser.
+  // Reason: scripts, the Playwright tests and the view timing run in Node, not the browser.
   {
     files: [
       'scripts/**/*.js',
@@ -41,14 +41,14 @@ export default defineConfig([
       globals: globals.node,
     },
   },
-  // The load test runs in k6, which gives scripts their settings through __ENV.
+  // Reason: the load test runs in k6, which gives scripts their settings through __ENV.
   {
     files: ['load-test/**/*.js'],
     languageOptions: {
       globals: { __ENV: 'readonly' },
     },
   },
-  // Every unit test body has Arrange, Act and Assert comments, as TESTS.md asks; the end-to-end tests are its exception.
+  // Reason: TESTS.md asks for Arrange, Act and Assert comments in every unit test body, with the end-to-end tests as its exception.
   {
     files: ['src/**/*.test.{ts,tsx}'],
     plugins: { local: { rules: { 'aaa-comments': aaaComments } } },

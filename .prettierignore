@@ -1,4 +1,3 @@
-# Markdown is left out of the format check.
 *.md
 
 # Generated files.
@@ -8,6 +7,6 @@ test-results/
 playwright-report/
 package-lock.json
 
-# Bats and its helpers, kept as pinned copies of other repos.
+# Reason: bats and its helpers are pinned copies of other repos.
 scripts/tests/bats/
 scripts/tests/test_helper/

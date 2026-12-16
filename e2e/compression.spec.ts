@@ -13,7 +13,7 @@ async function openAppFiles(page: Page): Promise<Response[]> {
   return Promise.all([script, styles]);
 }
 
-// A ready-made file is sent whole with its length, while nginx's on-the-fly gzip sends its output in pieces without one, so a length shows the file was sent as built.
+// Reason: a ready-made file is sent whole with its length, while nginx's on-the-fly gzip sends its output in pieces without one, so a length shows the file was sent as built.
 const sentAsBuilt = (response: Response) =>
   response.headers()['content-length'] !== undefined;
 

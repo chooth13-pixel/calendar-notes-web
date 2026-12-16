@@ -15,7 +15,7 @@ async function addEvent(page: Page, title: string): Promise<void> {
   await expect(form).toBeHidden();
 }
 
-// The service worker keeps the app's files once it is active, so the test waits for that before cutting the network.
+// Reason: the service worker keeps the app's files once it is active, so the test waits for that before cutting the network.
 const waitForOfflineCopy = (page: Page) =>
   page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -25,7 +25,7 @@ const isServedByWorker = (page: Page) =>
   page.evaluate(() => navigator.serviceWorker.controller !== null);
 
 test.beforeEach(async ({ page }) => {
-  // Noon keeps the day the same whatever the browser's time zone.
+  // Reason: noon keeps the day the same whatever the browser's time zone.
   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
 });
 

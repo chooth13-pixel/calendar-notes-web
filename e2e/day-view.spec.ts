@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 test(`GIVEN the browser's clock is on 7 December 2026
   WHEN the app is opened
   THEN today's day view shows`, async ({ page }) => {
-  // Arrange: noon keeps the day the same whatever the browser's time zone.
+  // Arrange
+  // Reason: noon keeps the day the same whatever the browser's time zone.
   await page.clock.setFixedTime(new Date('2026-12-07T12:00:00'));
 
   // Act

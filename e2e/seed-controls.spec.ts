@@ -6,7 +6,7 @@ test(`GIVEN the running web app
   // Arrange
 
   // Act
-  // The seed panel loads on its own, after the page opens, so the check waits until nothing is loading and the app shows; checked any sooner, a missing button would pass before the panel could appear.
+  // Reason: the seed panel loads on its own, after the page opens, so the check waits until nothing is loading and the app shows; checked any sooner, a missing button would pass before the panel could appear.
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 

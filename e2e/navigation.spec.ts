@@ -5,7 +5,7 @@ const pageHeading = (page: Page, label: string) =>
   page.getByRole('heading', { level: 1, name: label });
 
 test.beforeEach(async ({ page }) => {
-  // Noon keeps the day the same whatever the browser's time zone.
+  // Reason: noon keeps the day the same whatever the browser's time zone.
   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
 });
 

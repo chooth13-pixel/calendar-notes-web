@@ -20,7 +20,7 @@ async function accessibilityProblems(page: Page): Promise<string[]> {
 const wednesday = (page: Page) =>
   page.getByRole('region', { name: 'Wed 9 Dec' });
 
-// A holiday with a colour, so the scans see every part an event card can show.
+// Reason: a holiday with a colour shows every part an event card can show, so the scans see them all.
 async function addHoliday(page: Page, title: string): Promise<void> {
   await wednesday(page).click();
   const form = page.getByRole('dialog');
@@ -32,7 +32,7 @@ async function addHoliday(page: Page, title: string): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Noon keeps the day the same whatever the browser's time zone.
+  // Reason: noon keeps the day the same whatever the browser's time zone.
   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
 });
 
@@ -109,7 +109,7 @@ test(`GIVEN the day view of Wednesday 9 December with no events
   const views = page.getByRole('navigation', { name: 'Views' });
   const newEvent = page.getByRole('button', { name: 'New event' });
   const dentist = page.getByRole('button', { name: 'Dentist' });
-  // The page draws after the event store opens, and a Tab pressed before that lands nowhere.
+  // Reason: the page draws after the event store opens, and a Tab pressed before that lands nowhere.
   await expect(newEvent).toBeVisible();
 
   // Act and assert

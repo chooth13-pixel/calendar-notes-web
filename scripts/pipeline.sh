@@ -25,7 +25,7 @@ readonly cliff="${CLIFF:-git-cliff}"
 ## Stages and steps
 
 # fail_run: prints which step failed, and ends the whole run.
-# "current_stage" is a local variable of run_stage. Bash lets a function see the local variables of the functions that called it, so every step inside a stage can read it.
+# Reason: "current_stage" is a local variable of run_stage, and bash lets a function see the local variables of the functions that called it, so every step inside a stage can read it.
 # Use it as: fail_run "<step name>"
 fail_run() {
   local step_name=$1
@@ -90,7 +90,7 @@ next_patch() {
 }
 
 # report_version: shows the last and the new version, then prints only the new version.
-# The message goes to stderr (">&2"), so a caller that captures the output gets just the version.
+# Reason: the message goes to stderr (">&2"), so a caller that captures the output gets just the version.
 # Use it as: report_version "<last tag>" "<new version>"
 report_version() {
   local last=$1 version=$2
@@ -122,7 +122,6 @@ readonly test_image="calendar-notes-web-e2e"
 readonly app_name="web"
 
 # refuse_reused_version: fails when the registry already lists the version for the image.
-# A version is never reused.
 # Use it as: refuse_reused_version "<image name>" "<version>"
 refuse_reused_version() {
   local name=$1 version=$2
@@ -176,7 +175,7 @@ end_run() {
 }
 
 # registry_fingerprint: asks the registry for the fingerprint of one image's pushed version, such as sha256:..., which the deploy side pins beside the version and the image lines name. The registry is asked, not local Docker, because the cluster fetches by the registry's own fingerprint, and local Docker may remember an older one for the same image. It works the same whether the registry held the image before the push or not.
-# The registry sends it in the "Docker-Content-Digest" header of the version's manifest. "tr" removes the carriage returns that end each header line.
+# Reason: each header line ends with a carriage return, which "tr" removes.
 # Use it as: registry_fingerprint "<image name>" "<version>"
 registry_fingerprint() {
   local name=$1 version=$2 fingerprint
@@ -186,7 +185,7 @@ registry_fingerprint() {
   return 1
 }
 
-# The image types the registry may hold. Naming them lets the registry answer about an image of any of these types.
+# Reason: naming the image types the registry may hold lets it answer about an image of any of these types.
 readonly image_types="application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
 
 # registry_answer: asks the registry whether it holds a file of one image by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
@@ -262,7 +261,7 @@ check_test_branch() {
 }
 
 # check_committed: fails when any file is uncommitted or untracked, and names those files.
-# The stages read the files on disk, but the version tag and main go to the commit, so the two must match.
+# Reason: the stages read the files on disk, but the version tag and main go to the commit, so the two must match.
 check_committed() {
   local changes
   changes=$(git status --porcelain)
@@ -279,7 +278,7 @@ check_up_to_date() {
 }
 
 # check_unversioned: fails when this commit already has a version, such as one main already holds, or one a stopped run could not remove.
-# One version per commit: a skipped build would let main move to a version that was never handed off.
+# Reason: one version per commit, as a skipped build would let main move to a version that was never handed off.
 check_unversioned() {
   [ -z "$(commit_version)" ] && return 0
   echo "This commit already has version $(commit_version). Add a new commit to the test branch, such as an empty one, to run again."
@@ -313,14 +312,14 @@ add_changelog() {
 }
 
 # move_main: moves main forward to the current commit.
-# "git fetch . HEAD:main" only fast-forwards main, and refuses anything else.
+# Reason: "git fetch . HEAD:main" only fast-forwards main, and refuses anything else.
 move_main() {
   git fetch --quiet . HEAD:main || return 1
   echo "main is now at $(git rev-parse --short HEAD)."
 }
 
 # drop_test_branch: switches this folder to main, which now holds the same commit, so no file changes, then deletes the test branch that passed.
-# "git branch -d" deletes only a branch that main already holds, and refuses anything else.
+# Reason: "git branch -d" deletes only a branch that main already holds, and refuses anything else.
 # Use it as: drop_test_branch "<branch>"
 drop_test_branch() {
   local name=$1
@@ -334,8 +333,7 @@ pipeline_checks() {
   step "Format check of the pipeline" npm run --silent format:check:pipeline
 }
 
-# "--silent" hides npm's own extra lines.
-# The format check goes first because it is the cheapest check.
+# Reason: the format check goes first because it is the cheapest check.
 quick_checks() {
   step "Format check" npm run --silent format:check
   step "Type check" npm run --silent typecheck
@@ -350,7 +348,7 @@ unit_tests() {
 }
 
 # scan_steps: scans one built image, and stops the run on a high or critical finding. Only those findings are shown, because lower ones would only add noise to every run; the image scanner in the cluster records them for running images.
-# The test image is never deployed, so its scan adds "--ignore-unfixed": it stops the run only on a high or critical finding that has a fix, since a fix that exists but wasn't applied is the one thing a rebuild can change. The web image's scan stops on every high or critical finding.
+# Reason: the test image is never deployed, so its scan adds "--ignore-unfixed": it stops the run only on a high or critical finding that has a fix, since a fix that exists but wasn't applied is the one thing a rebuild can change. The web image's scan stops on every high or critical finding.
 # Use it as: scan_steps "<label>" "<image name>" [--ignore-unfixed]
 scan_steps() {
   local label=$1 name=$2 extra=${3:-}
@@ -359,8 +357,8 @@ scan_steps() {
 
 # image_steps: builds the web image and the test image, and scans both.
 # Once the first image is built, a run that fails from then on removes both (see end_run).
-# "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
-# "--pull" picks up a newer base image when the registry has one. UPGRADE_DAY, the date in UTC, makes the Dockerfiles' system package upgrade run again once a day, because Docker would otherwise reuse that step's result for as long as the base is unchanged, and package fixes would never arrive.
+# Reason: "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
+# Reason: "--pull" picks up a newer base image when the registry has one. UPGRADE_DAY, the date in UTC, makes the Dockerfiles' system package upgrade run again once a day, because Docker would otherwise reuse that step's result for as long as the base is unchanged, and package fixes would never arrive.
 image_steps() {
   local upgrade_day
   upgrade_day=$(date -u +%F)
@@ -384,7 +382,7 @@ tidy_both() {
 finish_release() {
   local version=$1 previous=$2 previous_test=$3 note=$4 fingerprint=$5
   step_header "Describe the images" && echo "$note"
-  # The test version goes after the tag, so one that fails still never lets the version be reused.
+  # Reason: the test version goes after the tag, so one that fails still never lets the version be reused.
   step "Send the test version" send_test_version "$version" "$note" "$fingerprint"
   images_sent=yes
   step "Keep only the latest local images" tidy_both "$version" "$previous" "$previous_test"
@@ -412,7 +410,7 @@ fetch_fingerprint() {
 }
 
 # send_described: asks the registry for both images' fingerprints, works out the image lines from them, then finishes the release.
-# They are captured, not stored globally, so a failure is checked here (see versioned_release).
+# Reason: they are captured, not stored globally, so a failure is checked here (see versioned_release).
 # Use it as: send_described "<version>" "<previous image ID>" "<previous test image ID>" "<image known: yes or no>" "<test image known: yes or no>"
 send_described() {
   local version=$1 previous=$2 previous_test=$3 known=$4 known_test=$5 fingerprint test_fingerprint
@@ -425,7 +423,7 @@ send_described() {
 # Use it as: release_steps "<version>" "<previous image ID>" "<previous test image ID>" "<image known: yes or no>" "<test image known: yes or no>"
 release_steps() {
   local version=$1 previous=$2 previous_test=$3 known=$4 known_test=$5
-  # push is still needed even if identical previous image exists in the registry because pull will need it's version tag
+  # Reason: the push is needed even when the registry already holds the same image, because a pull needs its version tag.
   step "Push the image" push_image "$app_image" "$version"
   step "Push the test image" push_image "$test_image" "$version"
   step "Tag the commit" git tag -a "v$version" -m "Version $version"
@@ -434,7 +432,7 @@ release_steps() {
 }
 
 # checked_release: asks the registry whether it already holds each image, then releases them.
-# The answers are captured before the push, because after the push the registry always holds them.
+# Reason: the answers are captured before the push, because after the push the registry always holds them.
 # Use it as: checked_release "<version>" "<previous image ID>" "<previous test image ID>"
 checked_release() {
   local version=$1 previous=$2 previous_test=$3 known known_test
@@ -449,7 +447,7 @@ checked_release() {
 versioned_release() {
   local previous=$1 previous_test=$2 version
   step_header "Work out the version"
-  # The version is captured, not stored globally. "$(...)" runs in a separate copy of the shell, where "exit" would end only that copy, so a failure is checked here instead.
+  # Reason: the version is captured, not stored globally. "$(...)" runs in a separate copy of the shell, where "exit" would end only that copy, so a failure is checked here instead.
   version=$(next_version) || fail_run "Work out the version"
   checked_release "$version" "$previous" "$previous_test"
 }
@@ -511,9 +509,9 @@ main() {
   printf '\n%s\n' "Pipeline passed ($((SECONDS - run_start))s)."
 }
 
-# The run starts only when this file is run, not when the script tests load it with "source" to test its functions one at a time.
+# Reason: the run starts only when this file is run, not when the script tests load it with "source" to test its functions one at a time.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-  # "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits on its own, such as Trivy or Docker, could let the run carry on. end_run still runs once the images are being built, because the run ends through EXIT.
+  # Reason: "trap ... INT" ends the run on Ctrl-C as soon as the command running then returns, with 130, the usual code for Ctrl-C. Without it, bash only stops when that command was killed by the signal, and a tool that catches Ctrl-C and exits on its own, such as Trivy or Docker, could let the run carry on. end_run still runs once the images are being built, because the run ends through EXIT.
   trap 'exit 130' INT
   main
 fi

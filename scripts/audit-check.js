@@ -16,7 +16,8 @@ export function vulnerabilityId(url) {
   return url.split('/').pop();
 }
 
-// One entry per vulnerability. npm audit also lists every package that only pulls in a flagged package; those entries name a package, not an vulnerability, so they are skipped.
+// One entry per vulnerability.
+// Reason: npm audit also lists every package that only pulls in a flagged package; those entries name a package, not a vulnerability, so they are skipped.
 export function listVulnerabilities(report) {
   const vulnerabilities = new Map();
   for (const vulnerability of Object.values(report.vulnerabilities ?? {})) {
@@ -35,8 +36,8 @@ export function listVulnerabilities(report) {
   return [...vulnerabilities.values()];
 }
 
-// Decides what an vulnerability does to the run: "blocks", "allowed" or "shown".
-// "today" and "until" are dates written as YYYY-MM-DD, so they compare as text.
+// Decides what a vulnerability does to the run: "blocks", "allowed" or "shown".
+// Reason: "today" and "until" are dates written as YYYY-MM-DD, so they compare as text.
 export function judge(vulnerability, allowList, today) {
   if (!blockingSeverities.has(vulnerability.severity)) {
     return { outcome: 'shown', note: 'shown only' };
@@ -57,7 +58,8 @@ export function judge(vulnerability, allowList, today) {
   };
 }
 
-// Runs npm audit and returns its report. npm audit exits with an error when it finds anything, so the report is read from the error as well.
+// Runs npm audit and returns its report.
+// Reason: npm audit exits with an error when it finds anything, so the report is read from the error as well.
 function getAuditReport() {
   const npm = process.env.npm_execpath;
   if (!npm) {
@@ -83,8 +85,7 @@ function main() {
     );
   }
   const allowList = JSON.parse(
-    // The path is fixed: the allow list next to this repo's package.json.
-    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- Reason: the path is fixed, the allow list next to this repo's package.json.
     readFileSync(new URL('../audit-allow.json', import.meta.url), 'utf8'),
   );
   const today = new Date().toISOString().slice(0, 10);
@@ -106,7 +107,7 @@ function main() {
   process.exitCode = blocking > 0 ? 1 : 0;
 }
 
-// run when the command first arg match this file path
+// Reason: the check starts only when this file is run, not when the unit tests import its functions.
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   main();
 }

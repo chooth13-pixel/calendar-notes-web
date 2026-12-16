@@ -49,7 +49,7 @@ test(`GIVEN the app under its content security policy
   page,
 }) => {
   // Arrange
-  // The browser fires securitypolicyviolation for each thing the policy blocks, so the page keeps a list of them for the test to read.
+  // Reason: the browser fires securitypolicyviolation for each thing the policy blocks, so the page keeps a list of them for the test to read.
   await page.addInitScript(() => {
     const blocked: string[] = [];
     Object.assign(window, { blocked });
@@ -57,7 +57,7 @@ test(`GIVEN the app under its content security policy
       blocked.push(`${event.violatedDirective} ${event.blockedURI}`);
     });
   });
-  // Noon keeps the day the same whatever the browser's time zone.
+  // Reason: noon keeps the day the same whatever the browser's time zone.
   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
   await page.goto('/week/2026-12-09');
   const wednesday = page.getByRole('region', { name: 'Wed 9 Dec' });
@@ -74,7 +74,7 @@ test(`GIVEN the app under its content security policy
   await expect(
     wednesday.getByRole('article', { name: 'Dentist' }),
   ).toBeVisible();
-  // The app registers its service worker on load, so waiting for it covers the worker under the same policy.
+  // Reason: the app registers its service worker on load, so waiting for it covers the worker under the same policy.
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -91,7 +91,7 @@ test(`GIVEN the web server
   page,
 }) => {
   // Act
-  // The browser fetches the file, not Playwright's own request client, as only the browser trusts the test stack's certificate.
+  // Reason: only the browser trusts the test stack's certificate, so the browser fetches the file, not Playwright's own request client.
   const response = await page.goto('/sw.js');
 
   // Assert

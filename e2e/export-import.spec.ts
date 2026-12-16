@@ -34,7 +34,7 @@ async function chooseImportFile(page: Page, file: ImportFile) {
   await chooser.setFiles(file);
 }
 
-// A second browser session has its own empty storage, like the same calendar opened on another computer.
+// Reason: a second browser session has its own empty storage, like the same calendar opened on another computer.
 async function openOtherBrowser(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
@@ -43,7 +43,7 @@ async function openOtherBrowser(browser: Browser, baseURL: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  // Noon keeps the day the same whatever the browser's time zone.
+  // Reason: noon keeps the day the same whatever the browser's time zone.
   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00'));
 });
 
