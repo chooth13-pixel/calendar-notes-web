@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.39 (2026-12-16)
+
+### Other
+
+- Start reason comments with "Reason: " (docs)
+
 ## web 1.0.38 (2026-12-16)
 
 ### Other
