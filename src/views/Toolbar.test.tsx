@@ -17,7 +17,7 @@ const tabs = () => screen.getByRole('navigation', { name: 'Views' });
 
 describe('Toolbar', () => {
   beforeEach(() => {
-    // Only the clock is faked; noon keeps the day the same in any zone.
+    // Reason: only the clock is faked; noon keeps the day the same in any zone.
     vi.useFakeTimers({
       toFake: ['Date'],
       now: new Date('2026-12-07T12:00:00'),

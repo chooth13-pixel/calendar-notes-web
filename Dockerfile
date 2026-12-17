@@ -1,3 +1,6 @@
+# The web app image: nginx serving the built app on port 80.
+# Use it as: docker build --provenance=false --build-arg UPGRADE_DAY=<YYYY-MM-DD> -t calendar-notes-web:build .
+
 # Stage 1: build the site into dist/
 FROM node:24-alpine AS build
 WORKDIR /app

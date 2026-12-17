@@ -16,7 +16,7 @@ import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { WeekView } from './WeekView';
 
 function showWeek(store: EventStore, date: string): void {
-  // A fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
+  // Reason: a fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -33,9 +33,9 @@ const column = (name: string) => screen.getByRole('region', { name });
 
 describe('WeekView', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
-    // Only the clock is faked, so TanStack Query's own timers still run; noon keeps the day the same in any zone.
+    // Reason: only the clock is faked, so TanStack Query's own timers still run; noon keeps the day the same in any zone.
     vi.useFakeTimers({
       toFake: ['Date'],
       now: new Date('2026-12-09T12:00:00'),
@@ -372,7 +372,7 @@ describe('WeekView', () => {
       date: '2026-12-25',
       isHoliday: true,
     });
-    // The store's own order follows random ids, so the test fixes it to put the regular event first.
+    // Reason: the store's own order follows random ids, so the test fixes it to put the regular event first.
     vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
 
     // Act

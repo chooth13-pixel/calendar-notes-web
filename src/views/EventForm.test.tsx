@@ -20,7 +20,7 @@ function showForm(
   onClose: () => void,
   event?: CalendarEvent,
 ): void {
-  // A fresh client per test, so no cache carries over.
+  // Reason: a fresh client per test, so no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -37,7 +37,7 @@ const form = () => screen.getByRole('dialog');
 
 describe('EventForm', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 
@@ -76,7 +76,7 @@ describe('EventForm', () => {
     fireEvent.click(within(form()).getByRole('button', { name: 'Save' }));
 
     // Assert
-    // A save starts a few promise steps after the click, so this waits for them to run before checking that none started.
+    // Reason: a save starts a few promise steps after the click, so this waits for them to run before checking that none started.
     await new Promise((resolve) => setTimeout(resolve));
     expect(add).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

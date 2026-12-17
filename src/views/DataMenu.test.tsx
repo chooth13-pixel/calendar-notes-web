@@ -18,7 +18,7 @@ import { DataMenu } from './DataMenu';
 import { DayView } from './DayView';
 import { NoticeBanner, NoticeProvider } from './NoticeBanner';
 
-// A fresh query client per test, so no cache carries over.
+// Reason: a fresh query client per test, so no cache carries over.
 const renderMenu = (store: EventStore, download = vi.fn()) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -61,9 +61,9 @@ const chooseImportFile = (file: File) =>
 
 describe('DataMenu', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
-    // Only the clock is faked; noon keeps the day the same in any zone.
+    // Reason: only the clock is faked; noon keeps the day the same in any zone.
     vi.useFakeTimers({
       toFake: ['Date'],
       now: new Date('2026-12-10T12:00:00'),
@@ -143,7 +143,7 @@ describe('DataMenu', () => {
 
     // Assert
     const dialog = await screen.findByRole('dialog');
-    // Compared as the page shows it, with runs of spaces and line breaks as one space.
+    // Reason: compared as the page shows it, with runs of spaces and line breaks as one space.
     const shown = dialog.textContent?.replace(/\s+/g, ' ');
     expect(shown).toMatch(/2 events.*3 events/);
     expect(screen.getByRole('button', { name: 'Replace' })).toBeDefined();
@@ -234,7 +234,7 @@ describe('DataMenu', () => {
     // Assert
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/isn't a Calendar Notes export/);
-    // Only the banner has a Close notice button, so this tells it from a message under the menu.
+    // Reason: only the banner has a Close notice button, so this tells it from a message under the menu.
     expect(
       within(alert).getByRole('button', { name: 'Close notice' }),
     ).toBeDefined();

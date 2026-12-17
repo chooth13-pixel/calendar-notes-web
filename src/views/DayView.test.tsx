@@ -16,7 +16,7 @@ import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { DayView } from './DayView';
 
 function showDay(store: EventStore, date: string): void {
-  // A fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
+  // Reason: a fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -31,7 +31,7 @@ function showDay(store: EventStore, date: string): void {
 
 describe('DayView', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 
@@ -215,7 +215,7 @@ describe('DayView', () => {
       date: '2026-12-25',
       isHoliday: true,
     });
-    // The store's own order follows random ids, so the test fixes it to put the regular event first.
+    // Reason: the store's own order follows random ids, so the test fixes it to put the regular event first.
     vi.spyOn(store, 'list').mockResolvedValue([lunch, christmas]);
 
     // Act

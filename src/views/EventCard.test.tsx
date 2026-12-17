@@ -35,7 +35,7 @@ describe('EventCard', () => {
     expect(screen.getByRole('article', { name: 'Team lunch' })).toBeDefined();
   });
 
-  // A label, not only a colour, so the difference also reaches screen readers and colour-blind users.
+  // Reason: a label, not only a colour, so the difference also reaches screen readers and colour-blind users.
   it(`GIVEN a holiday and an ordinary event
     WHEN their cards show
     THEN only the holiday's card is marked "Holiday"`, () => {
@@ -62,7 +62,7 @@ describe('EventCard', () => {
     expect(within(ordinary).queryByText('Holiday')).toBeNull();
   });
 
-  // jsdom draws no layout, so this checks the whole title is there and nothing asks the browser to cut it short; the wrapping itself is checked by eye.
+  // Reason: jsdom draws no layout, so this checks the whole title is there and nothing asks the browser to cut it short; the wrapping itself is checked by eye.
   it(`GIVEN an event with a long title
     WHEN its card shows
     THEN the whole title shows, with nothing cutting it short`, () => {

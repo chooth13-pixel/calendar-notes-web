@@ -7,7 +7,7 @@ describe('schema version', () => {
     WHEN it is compared with SCHEMA_VERSION
     THEN SCHEMA_VERSION is its major.minor`, () => {
     // Arrange
-    // Vitest runs from the repo root, where package.json lives.
+    // Reason: Vitest runs from the repo root, where package.json lives.
     const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as {
       version: string;
     };

@@ -5,7 +5,7 @@ import { openEventStore } from './open-event-store';
 
 describe('openEventStore', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 

@@ -5,7 +5,7 @@ import { sampleEvents } from './sample-events';
 const today = new Date(2027, 1, 10);
 
 describe('sampleEvents', () => {
-  // A week across the year end, so a sample set tied to the month or year would fail.
+  // Reason: a week across the year end, so a sample set tied to the month or year would fail.
   it(`GIVEN today is Thursday 31 December 2026
     WHEN the sample events are made
     THEN every day of its week, Monday 28 December to Sunday 3 January, has events

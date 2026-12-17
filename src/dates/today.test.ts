@@ -19,7 +19,7 @@ describe('today', () => {
     }
   });
 
-  // 23:30 UTC on 7 December is already 8 December east of UTC and still 7 December west of it, so a UTC-based answer fails in one of the zones.
+  // Reason: 23:30 UTC on 7 December is already 8 December east of UTC and still 7 December west of it, so a UTC-based answer fails in one of the zones.
   it.each([
     ['Pacific/Kiritimati', '2026-12-08'],
     ['Europe/London', '2026-12-07'],
@@ -42,7 +42,7 @@ describe('today', () => {
     },
   );
 
-  // 03:00 UTC on 8 December is still the evening of 7 December in New York, the case a UTC date gets wrong.
+  // Reason: 03:00 UTC on 8 December is still the evening of 7 December in New York, the case a UTC date gets wrong.
   it(`GIVEN the clock reads 03:00 UTC on 2026-12-08
     WHEN the browser's zone is America/New_York
     THEN today is 2026-12-07`, () => {

@@ -5,6 +5,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { busyEvents, seedStore } from './seed';
 
 // Times how long importing a big export file takes, with storage already holding as many events as the file so the import replaces them all, on a processor slowed as Lighthouse slows it for a phone. It prints the middle result next to the mark, and never fails on a slow number, because it measures rather than gates.
+// Use it as: BASE_URL=<address> npm run time:views -- import.spec.ts
 
 // Reason: the app reads its schema version from package.json with a plain import, which Playwright's loader refuses, so the file's version is worked out here the same way.
 const schemaVersion = packageJson.version.split('.').slice(0, 2).join('.');

@@ -1,10 +1,11 @@
 #!/bin/sh
 # Starts the pipeline on a test branch, and waits for it. The hooks in this folder call it.
+# Use it as: .githooks/start-pipeline, to start the run again on a test branch, such as after a failed calendar-notes-gitops run.
 # A change on any other branch, or mid-rebase (no branch), starts nothing.
 case "$(git branch --show-current)" in test/*) ;; *) exit 0 ;; esac
 # Reason: git passes its own GIT_* settings to hooks, such as GIT_INDEX_FILE and the author, so they are cleared: the pipeline then runs as if started by hand, and its git commands in other repos (such as calendar-notes-gitops) are not pointed at this commit's files.
 unset $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p')
-# A setting that is not already set comes from this copy's own git config (see README.md, Test version).
+# A setting that is not already set comes from this copy's own git config (see README.md, Pipeline).
 # Reason: a setting may be written with a leading ~, which "--type=path" turns into the home folder.
 [ -n "${GITOPS_REPO:-}" ] || GITOPS_REPO=$(git config --type=path --get pipeline.gitopsRepo)
 [ -n "${CLIFF:-}" ] || CLIFF=$(git config --type=path --get pipeline.gitCliff)

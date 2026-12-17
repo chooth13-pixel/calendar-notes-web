@@ -33,9 +33,9 @@ const address = () => screen.getByRole('status', { name: 'address' });
 
 describe('App', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
-    // Only the clock is faked, so the store's and Testing Library's own timers still run.
+    // Reason: only the clock is faked, so the store's and Testing Library's own timers still run.
     vi.useFakeTimers({
       now: new Date('2026-12-07T10:00:00'),
       toFake: ['Date'],
@@ -155,9 +155,9 @@ describe('App', () => {
 
 describe('App frame', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
-    // Only the clock is faked, so the store's and Testing Library's own timers still run.
+    // Reason: only the clock is faked, so the store's and Testing Library's own timers still run.
     vi.useFakeTimers({
       now: new Date('2026-12-07T10:00:00'),
       toFake: ['Date'],

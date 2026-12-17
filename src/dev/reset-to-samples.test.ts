@@ -9,7 +9,7 @@ const today = new Date(2027, 1, 10);
 
 describe('resetToSamples', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 

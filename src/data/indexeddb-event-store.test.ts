@@ -51,7 +51,7 @@ function moveToZone(zone: string): void {
 
 describe('IndexedDbEventStore', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 
@@ -126,7 +126,7 @@ describe('IndexedDbEventStore', () => {
   it.each([
     { from: 'Pacific/Kiritimati', to: 'Pacific/Pago_Pago', date: '2026-11-03' },
     { from: 'Pacific/Pago_Pago', to: 'Pacific/Kiritimati', date: '2026-11-03' },
-    // 1 November 2026 is the day New York's clocks go back an hour.
+    // Reason: 1 November 2026 is the day New York's clocks go back an hour.
     { from: 'Pacific/Kiritimati', to: 'America/New_York', date: '2026-11-01' },
   ])(
     `GIVEN an event saved in $from
@@ -143,7 +143,7 @@ describe('IndexedDbEventStore', () => {
 
       // Act
       moveToZone(to);
-      // A fresh store, as if the app was reopened after the trip.
+      // Reason: a fresh store, as if the app was reopened after the trip.
       const awayStore = await IndexedDbEventStore.open();
       const byId = await awayStore.get(saved.id);
 
@@ -396,7 +396,7 @@ describe('IndexedDbEventStore', () => {
     const store = await IndexedDbEventStore.open();
     await store.replaceAll([savedEvent]);
     const goodEvent = { ...savedEvent, id: 'imported-good' };
-    // Storage refuses an event with no id, as its key is the id.
+    // Reason: storage refuses an event with no id, as its key is the id.
     const unwritable = {
       ...savedEvent,
       id: undefined,

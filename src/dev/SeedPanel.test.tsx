@@ -8,12 +8,12 @@ import { SeedPanel } from './SeedPanel';
 
 describe('SeedPanel', () => {
   beforeEach(() => {
-    // A fresh database per test, so no test sees another test's events.
+    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 
   afterEach(() => {
-    // Testing Library clears the page by itself only when Vitest's globals are on, which they aren't here.
+    // Reason: Testing Library clears the page by itself only when Vitest's globals are on, which they aren't here.
     cleanup();
   });
 

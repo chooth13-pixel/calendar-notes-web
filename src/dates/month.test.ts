@@ -41,7 +41,7 @@ describe.each([
       const days = monthDays(date);
 
       // Assert
-      // 42 distinct dates in order, from first to last, which are 41 days apart, leave no room for a gap.
+      // Reason: 42 distinct dates in order, from first to last, which are 41 days apart, leave no room for a gap.
       expect(days).toHaveLength(42);
       expect(new Set(days).size).toBe(42);
       expect(days).toEqual([...days].sort());

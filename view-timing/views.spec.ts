@@ -3,6 +3,7 @@ import { format, isWeekend, previousFriday } from 'date-fns';
 import { busyEvents, eventCount, seedStore } from './seed';
 
 // Times how fast each view draws its cards with a busy two years of events stored, on a processor slowed as Lighthouse slows it for a phone. It prints the middle result of each timing next to the mark, and never fails on a slow number, because it measures rather than gates.
+// Use it as: BASE_URL=<address> npm run time:views
 
 const slowdown = 4;
 const repeats = 5;
