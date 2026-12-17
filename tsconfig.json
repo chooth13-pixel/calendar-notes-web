@@ -13,6 +13,7 @@
   "include": [
     "src",
     "e2e",
+    "media",
     "view-timing",
     "vite.config.ts",
     "playwright.config.ts"
