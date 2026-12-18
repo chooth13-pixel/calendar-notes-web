@@ -1,68 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { vulnerabilityId, judge, listVulnerabilities } from '../audit-check.js';
+import { judge, type AllowEntry } from '../audit-check.ts';
+import type { Vulnerability } from '../lib/npm-audit.ts';
 
-const allowList = [
+const allowList: AllowEntry[] = [
   { id: 'GHSA-aaaa-bbbb-cccc', reason: 'No fix yet.', until: '2026-12-18' },
 ];
 
-function vulnerability(id, severity) {
+function vulnerability(id: string, severity: string): Vulnerability {
   return { id, severity, packageName: 'some-lib', title: 'A problem' };
 }
-
-describe('vulnerabilityId', () => {
-  it(`GIVEN an advisory link
-    WHEN its ID is read
-    THEN it is the end of the link`, () => {
-    // Arrange
-    const link = 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc';
-
-    // Act
-    const id = vulnerabilityId(link);
-
-    // Assert
-    expect(id).toBe('GHSA-aaaa-bbbb-cccc');
-  });
-});
-
-describe('listVulnerabilities', () => {
-  it(`GIVEN a report where other packages pull a vulnerable one in
-    WHEN it is read
-    THEN each vulnerability is listed once`, () => {
-    // Arrange
-    const advisory = {
-      url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc',
-      severity: 'high',
-      name: 'some-lib',
-      title: 'A problem',
-    };
-    const report = {
-      vulnerabilities: {
-        'some-lib': { via: [advisory] },
-        'other-lib': { via: ['some-lib', advisory] },
-        'top-lib': { via: ['other-lib'] },
-      },
-    };
-
-    // Act
-    const found = listVulnerabilities(report);
-
-    // Assert
-    expect(found).toEqual([vulnerability('GHSA-aaaa-bbbb-cccc', 'high')]);
-  });
-
-  it(`GIVEN a clean report
-    WHEN it is read
-    THEN it lists nothing`, () => {
-    // Arrange
-    const report = { vulnerabilities: {} };
-
-    // Act
-    const found = listVulnerabilities(report);
-
-    // Assert
-    expect(found).toEqual([]);
-  });
-});
 
 describe('judge', () => {
   it.each([

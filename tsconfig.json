@@ -8,7 +8,8 @@
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src",
@@ -16,6 +17,7 @@
     "media",
     "view-timing",
     "vite.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "scripts"
   ]
 }

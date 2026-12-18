@@ -32,7 +32,7 @@ export default defineConfig([
   // Reason: scripts, the Playwright tests, the README pictures and the view timing run in Node, not the browser.
   {
     files: [
-      'scripts/**/*.js',
+      'scripts/**/*.{js,ts}',
       'e2e/**/*.ts',
       'media/**/*.ts',
       'view-timing/**/*.ts',

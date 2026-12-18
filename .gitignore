@@ -6,3 +6,4 @@ playwright-report/
 *.tsbuildinfo
 # Reason: only the GIF made from the recording is kept.
 media/demo.webm
+.DS_Store
