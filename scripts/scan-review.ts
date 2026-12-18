@@ -28,6 +28,7 @@ export interface Lock {
 
 interface Finding {
   finding: string;
+  title: string;
   severity: string;
   packages: string[];
   files: string[];
@@ -77,6 +78,7 @@ const decisionsGuide = [
   ' Scan fields:',
   ' dependency: the npm library. version: its installed versions.',
   ' finding: the ID of the advisory, such as GHSA-fc5q-39xc-vjpf.',
+  ' title: what the advisory is, as npm audit names it.',
   ' severity: HIGH or CRITICAL, as npm audit rates it.',
   ' packages: the library at each installed version, such as picomatch@4.0.2. When these change, a decided entry becomes undecided again.',
   ' files: where the library is installed, such as node_modules/picomatch.',
@@ -102,7 +104,7 @@ function fixedIn(fixAvailable: Fix | undefined): string[] {
   return [`${fixAvailable.name}@${fixAvailable.version}${major}`];
 }
 
-// Today's high and critical findings from an npm audit report, in the decisions file's layout: one dependency per vulnerable library, one entry per finding, each with the library's installed versions from the lock file, where they are installed, the severity and the fix npm audit offers, and no decisions yet.
+// Today's high and critical findings from an npm audit report, in the decisions file's layout: one dependency per vulnerable library, one entry per finding, each with its title, the library's installed versions from the lock file, where they are installed, the severity and the fix npm audit offers, and no decisions yet.
 function currentFindings(
   report: AuditReport,
   lock: Lock,
@@ -123,6 +125,7 @@ function currentFindings(
     const findings = byLibrary.get(vulnerability.packageName) ?? [];
     findings.push({
       finding: vulnerability.id,
+      title: vulnerability.title,
       severity: vulnerability.severity.toUpperCase(),
       packages,
       files: nodes,

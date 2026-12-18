@@ -111,6 +111,23 @@ describe('review', () => {
       ]);
     });
 
+    it(`GIVEN a high finding with a title
+      WHEN the review runs
+      THEN the finding's entry has its title, right after its ID`, () => {
+      // Arrange
+      const report = auditReport(['GHSA-1']);
+
+      // Act
+      const { text } = review(report, lock, '');
+
+      // Assert
+      const [finding, title] = Object.entries(entries(text)[0]);
+      expect([finding, title]).toEqual([
+        ['finding', 'GHSA-1'],
+        ['title', 'A problem'],
+      ]);
+    });
+
     it(`GIVEN no decisions file yet
       WHEN the review runs
       AND finds a finding
