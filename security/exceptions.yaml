@@ -1,0 +1,20 @@
+# The scan review decisions: one entry per high or critical finding, grouped by dependency. npm run scan-review adds and drops entries and fills in the scan fields; a person fills in the decision fields; npm run exceptions then writes audit-allow.json from the decided entries.
+
+# Scan fields:
+# dependency: the npm library. version: its installed versions.
+# finding: the ID of the advisory, such as GHSA-fc5q-39xc-vjpf.
+# severity: HIGH or CRITICAL, as npm audit rates it.
+# packages: the library at each installed version, such as picomatch@4.0.2. When these change, a decided entry becomes undecided again.
+# files: where the library is installed, such as node_modules/picomatch.
+# fixed_in: the fix npm audit offers: a library version to upgrade to, marked (major) for a breaking one, or npm audit fix; empty when none exists yet.
+
+# Decision fields:
+# impact: what the finding could do here, such as a build hanging.
+# risk: how likely and how bad that is here, such as reached only by build tools.
+# action: undecided, upgrade, fix, replace, mitigate, not-affected or accept. accept writes an entry in audit-allow.json; the others, not-affected included, write no exception, as npm audit has no "not affected" file, so the audit still stops on the finding.
+# reason: why the action fits. It becomes the reason of the allow list entry.
+# justification: for not-affected only, an OpenVEX justification, such as vulnerable_code_not_in_execute_path.
+# until: for accept only, the date the allow list entry ends, after which the audit stops on the finding again.
+# reviewed: the date the decision was last reviewed.
+
+dependencies: []

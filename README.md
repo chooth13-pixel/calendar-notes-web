@@ -21,6 +21,7 @@ What phase 1 taught, across all the repos, is on the [lessons page](https://gith
 - [npm scripts](#npm-scripts)
   - [Allow list](#allow-list)
   - [Scan review](#scan-review)
+  - [Troubleshooting: Pipeline failure due to a scan finding](#troubleshooting-pipeline-failure-due-to-a-scan-finding)
 - [Data layer](#data-layer)
   - [Schema version](#schema-version)
   - [Persistent storage](#persistent-storage)
@@ -68,7 +69,7 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 | `src/dates/` | Calendar-day helpers: today, weeks, months, labels and moving by a day, week or month | [dates](reference/README.md#modules) |
 | `src/dev/` | The dev server's seed panel and sample events | [dev](reference/README.md#modules) |
 | `e2e/` | End-to-end tests, packed into the test image | |
-| `scripts/` | `pipeline.sh`, its tests, the audit, docs and commit message checks, and the scan review | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
+| `scripts/` | `pipeline.sh`, its tests, the audit, docs and commit message checks, the scan review, and the exceptions generator | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
 | `security/` | The scan review's decisions file | [Scan review](#scan-review) |
 | `media/` | The scripts that make this README's pictures, and the ffmpeg image recipe for its GIF | |
 | `load-test/`, `view-timing/` | Load and timing checks, run by hand | |
@@ -99,6 +100,7 @@ The end-to-end suite has 28 tests in 9 files, run in the test stack by every `ca
 | `npm run docs:check` | Fails when an export has no doc comment, when TypeDoc warns, or when the committed `reference/` is out of date |
 | `npm run audit` | Looks for known problems in the libraries. Fails on high or critical findings, except those on the [allow list](#allow-list) |
 | `npm run scan-review` | Updates the scan review's decisions file, `security/exceptions.yaml` (see [Scan review](#scan-review)) |
+| `npm run exceptions` | Writes the allow list, `audit-allow.json`, from the decisions file; with `-- --check`, fails when they don't match (see [Scan review](#scan-review)) |
 | `npm test` | Unit tests with Vitest, with a coverage report, including the tests of the scripts in `scripts/` |
 | `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see [Script tests](#script-tests)). Without the bats submodules, it skips them with a warning and passes, but in the pipeline it fails |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app given in `BASE_URL`. Install Chromium once with `npx playwright install chromium`. It never starts a server |
@@ -112,7 +114,7 @@ The end-to-end suite has 28 tests in 9 files, run in the test stack by every `ca
 `package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix, and gives `workbox-build` `glob` 15 to match. TypeDoc keeps `minimatch` 10 of its own, as it fails with 11; its two moderate findings don't block. Remove each part once the tools ask for version 11 themselves, and check with `npm audit` that it stays clean.
 
 ### Allow list
-A high or critical advisory with no fixed version yet can go on the allow list, `audit-allow.json`, once its risk to this repo has been reviewed, so it doesn't stop every run. `scripts/audit-check.js` reads it. Each entry has:
+A high or critical advisory with no fixed version yet can go on the allow list, `audit-allow.json`, once its risk to this repo has been reviewed, so it doesn't stop every run. `scripts/audit-check.ts` reads it, and `npm run exceptions` writes it from the scan review's decisions file (see [Scan review](#scan-review)), so it isn't edited by hand. Each entry has:
 
 | Field | What it holds |
 |---|---|
@@ -120,16 +122,26 @@ A high or critical advisory with no fixed version yet can go on the allow list, 
 | `reason` | Why the risk is accepted for now |
 | `until` | The last day the skip counts, as `YYYY-MM-DD`. After it, the advisory stops the run again until it is reviewed |
 
-Remove an entry once the fixed version is in.
+Once the fixed version is in, the next scan review drops the entry.
 
 ### Scan review
 A scan review decides on every high and critical finding again, at least before the first allow list entry's end date:
 ```sh
 npm run scan-review
 ```
-It runs `npm audit`, which never reads the allow list, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by library, with its installed versions, where they are installed, the severity and the fix npm audit offers. A new finding comes in as `undecided`; a decided one keeps its decision until its versions change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment lists the fields to fill in and the actions.
+It runs `npm audit`, which never reads the allow list, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by library, with its installed versions, where they are installed, the severity and the fix npm audit offers. A new finding comes in as `undecided`; a decided one keeps its decision until its versions change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment explains each field and action.
 
-The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason, then commit the decisions file. The script's header says the rest.
+The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason. Then write the allow list from the decisions file, and commit both:
+```sh
+npm run exceptions
+```
+Only `accept` writes an exception, an allow list entry; the others, `not-affected` included, leave the finding to stop the run, as npm audit has no "not affected" file. The pipeline's quick checks and `npm run check` run `npm run exceptions -- --check`, which fails, naming how to fix it, when the allow list doesn't match the decisions file. Each script's header says the rest.
+
+### Troubleshooting: Pipeline failure due to a scan finding
+A run that stops at "Security scan of the libraries" names each advisory with its library. If a fixed version exists, update to it. Otherwise, accept the advisory with a decision in `security/exceptions.yaml`, not by editing `audit-allow.json`, which the quick checks refuse:
+1. Run `npm run scan-review`, which adds the advisory as an `undecided` entry with its versions and install paths filled in.
+2. Fill in its impact, risk and reason, set its action to `accept`, and give it an end date.
+3. Run `npm run exceptions`, then commit the decisions file and the allow list.
 
 ## Data layer
 The app keeps its events in the browser, in IndexedDB, through the [idb](https://github.com/jakearchibald/idb) library. The rest of the app sees only `EventStore`, an interface in `src/data/event-store.ts` with seven methods: `add`, `get`, `list`, `update`, `delete`, `clear` and `replaceAll`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place. `openEventStore()` in `open-event-store.ts` is the one place that picks the store. Each file's details are in the [code reference](reference/README.md#modules).

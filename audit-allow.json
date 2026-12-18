@@ -1,7 +1,1 @@
-[
-  {
-    "id": "GHSA-fc5q-39xc-vjpf",
-    "reason": "picomatch ReDoS with no fixed version yet. Reached only through build, test and lint tools, which match patterns from this repo's own config, the realistic risk is a local build or lint hanging. Nothing from it ships in the site.",
-    "until": "2026-12-18"
-  }
-]
+[]
