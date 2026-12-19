@@ -3,6 +3,7 @@
 # Scan fields:
 # dependency: the npm library. version: its installed versions.
 # finding: the ID of the advisory, such as GHSA-fc5q-39xc-vjpf.
+# title: what the advisory is, as npm audit names it.
 # severity: HIGH or CRITICAL, as npm audit rates it.
 # packages: the library at each installed version, such as picomatch@4.0.2. When these change, a decided entry becomes undecided again.
 # files: where the library is installed, such as node_modules/picomatch.
