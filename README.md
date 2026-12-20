@@ -7,7 +7,7 @@ Calendar Notes is a calendar web app that keeps its events in the browser and op
 ![The week view, with holidays, colours and a long title](media/screenshot.png)
 
 - **Data stays in the browser**, in IndexedDB, behind a store interface that a server-backed store can replace later.
-- **Every change is tested before `main` moves:** format, types, lint, a security audit, unit and script tests, two image scans, then end-to-end tests in a throwaway test stack.
+- **Every change is tested before `main` moves:** format, types, lint, a security audit, unit and script tests, then scans of both images and end-to-end tests in `calendar-notes-gitops`, in a throwaway test stack.
 - **Fast to load:** ready-made Brotli and gzip copies of every text file, with load-time and script size budgets checked by Lighthouse on every `calendar-notes-gitops` run.
 - **Works offline and for keyboard users:** a service worker keeps the app, and every view is scanned for accessibility on each end-to-end run.
 
@@ -222,7 +222,7 @@ flowchart TD
   check -- "ok" --> s0["Stage 0: pipeline checks"]
   s0 --> s1["Stage 1: quick checks"]
   s1 --> s2["Stage 2: unit tests"]
-  s2 --> s3["Stage 3: build and scan both images"]
+  s2 --> s3["Stage 3: build both images"]
   s3 --> release["Next version: push both images, tag the commit"]
   release --> handoff["Hand the test version to calendar-notes-gitops"]
   handoff -- "gitops run passed" --> move["Move main forward, delete the test branch"]
@@ -239,13 +239,13 @@ Stages run fastest first, and a failing stage stops the run.
 | 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
 | 1. Quick checks | `format:check`, `typecheck`, `lint`, `audit`, `test:scripts` | A badly formatted file, a type error, a lint error, a high or critical security finding, or a failing script test |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
-| 3. Build | Builds the web image and the test image, scans each with Trivy, pushes both with the next version, tags the commit, and hands the version to `calendar-notes-gitops` (see [Test version](#test-version)) | A failing build, a high or critical finding in the web image or a fixable one in the test image, a failing push, a version the registry already has, or a failed `calendar-notes-gitops` run |
+| 3. Build | Builds the web image and the test image, pushes both with the next version, tags the commit, and hands the version to `calendar-notes-gitops`, whose run scans both images (see [Test version](#test-version)) | A failing build, a failing push, a version the registry already has, or a failed `calendar-notes-gitops` run |
 | Move main | Commits the version's changelog section (see [Changelog](#changelog)), fast-forwards `main` to it, and deletes the test branch | `main` can't be fast-forwarded |
 
-Stage 3 needs Docker, [Trivy](https://trivy.dev), a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
+Stage 3 needs Docker, a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ### Script tests
-`npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in `scripts/tests/fakes/` in place of `npm`, `docker`, `trivy`, `curl` and gitops's `pin.sh`, so it needs no Docker, registry or cluster. The tests are in `scripts/tests/pipeline-run.bats`, and their conventions in [TESTS.md](TESTS.md). Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
+`npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in `scripts/tests/fakes/` in place of `npm`, `docker`, `curl` and gitops's `pin.sh`, so it needs no Docker, registry or cluster. The tests are in `scripts/tests/pipeline-run.bats`, and their conventions in [TESTS.md](TESTS.md). Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
 
 ### Starting on a test branch
 Git hooks in `.githooks/` start the pipeline whenever a test branch changes: a commit, a merge or a rebase. A change on any other branch starts nothing, and a commit or merge commit on `main` is refused, because `main` only moves when a run passes. Switch the hooks on once in each copy of the repo:
@@ -267,7 +267,7 @@ Changes are made on `dev`. When a change is ready, make a branch named `test/<na
 ### Test version
 After the push, the script hands the app's name, `web`, the version, the web image's fingerprint and the image lines to `calendar-notes-gitops`'s `pin.sh`, which pins them on that repo's own test branch and starts its run. This run waits for it: `main` moves only when that run passes. When it fails, the version's tag is removed and that repo frees the version's names in the registry, so the next run uses the same version. How the pin and its run work is in that repo's README.
 
-The test image holds the end-to-end tests, built from `e2e.Dockerfile` with only Chromium's headless shell, so `calendar-notes-gitops` needs no copy of this repo. Its Playwright and `@axe-core/playwright` versions must match `package-lock.json`, so change them together. Its scan stops only on findings that already have a fix, as it is never deployed.
+The test image holds the end-to-end tests, built from `e2e.Dockerfile` with only Chromium's headless shell, so `calendar-notes-gitops` needs no copy of this repo. Its Playwright and `@axe-core/playwright` versions must match `package-lock.json`, so change them together. `calendar-notes-gitops` scans it, stopping only on findings that already have a fix, as it is never deployed.
 
 ## Commit messages
 

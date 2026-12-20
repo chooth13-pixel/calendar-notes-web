@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker, trivy and curl, and a mock pin.sh in the gitops folder. They check a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves and stays. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker and curl, and a mock pin.sh in the gitops folder. They check a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves and stays. The layout follows TESTS.md.
 
 load helpers
 
@@ -13,8 +13,7 @@ setup() {
 # GIVEN a new commit after v0.2.0 on a test branch
 # WHEN the pipeline runs
 # THEN the test image is built from e2e.Dockerfile
-# AND the test image is scanned for high and critical findings
-@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the test image is built from e2e.Dockerfile and the test image is scanned for high and critical findings" {
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the test image is built from e2e.Dockerfile" {
   # Arrange
   set_package_version 0.2.0
   tag_version 0.2.0
@@ -27,8 +26,6 @@ setup() {
 
   # Assert
   run grep --extended-regexp --line-regexp "docker build --provenance=false --pull --build-arg UPGRADE_DAY=[0-9]{4}-[0-9]{2}-[0-9]{2} -f e2e.Dockerfile -t calendar-notes-web-e2e:build \." "$FAKE_LOG"
-  assert_success
-  run grep --fixed-strings --line-regexp "trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed calendar-notes-web-e2e:build" "$FAKE_LOG"
   assert_success
 }
 

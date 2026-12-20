@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# A mock of Trivy in the script tests. It records the call and finds nothing.
-echo "trivy $*" >> "$FAKE_LOG"

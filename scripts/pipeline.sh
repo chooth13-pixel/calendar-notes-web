@@ -7,7 +7,7 @@
 #   Stage 0, pipeline checks: format check of this script.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, a check that the scan exceptions match the decisions file, security scan, script tests, which fail when bats is missing.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
-#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests, and a security scan of each. Passing images get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it, and calendar-notes-gitops's pipeline runs on it. Only the latest build of each image is kept on this machine. When that pipeline fails, in its end-to-end tests or anywhere else, such as on a stopped cluster, the run fails here, so main stays where it was and the test branch is kept.
+#   Stage 3, build:           the web image and its test image, which holds the end-to-end tests. Both are scanned in calendar-notes-gitops's run on the test version, not here. The images then get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it, and calendar-notes-gitops's pipeline runs on it. Only the latest build of each image is kept on this machine. When that pipeline fails, in its end-to-end tests or anywhere else, such as on a stopped cluster, the run fails here, so main stays where it was and the test branch is kept.
 #   Run end:                  a run that tagged its commit but ends, in any way, before main moves removes that tag again, so the next run can use the same version. calendar-notes-gitops's image cleanup frees the version's names in the registry when its run on the version failed.
 #   Move main:                a CHANGELOG.md section for the version is built by git-cliff from the commit messages and committed with the hooks off. main then moves forward to that commit, right after the tagged one, the folder switches to main, and the test branch is deleted.
 #
@@ -139,7 +139,7 @@ push_or_untag() {
   return 1
 }
 
-# push_image: gives one scanned image its versioned name and pushes it to the registry.
+# push_image: gives one built image its versioned name and pushes it to the registry.
 # Use it as: push_image "<image name>" "<version>"
 push_image() {
   local name=$1 version=$2
@@ -348,15 +348,7 @@ unit_tests() {
   step "Unit tests with coverage" npm run --silent test
 }
 
-# scan_steps: scans one built image, and stops the run on a high or critical finding. Only those findings are shown, because lower ones would only add noise to every run; the image scanner in the cluster records them for running images.
-# Reason: the test image is never deployed, so its scan adds "--ignore-unfixed": it stops the run only on a high or critical finding that has a fix, since a fix that exists but wasn't applied is the one thing a rebuild can change. The web image's scan stops on every high or critical finding.
-# Use it as: scan_steps "<label>" "<image name>" [--ignore-unfixed]
-scan_steps() {
-  local label=$1 name=$2 extra=${3:-}
-  step "Scan the $label, high and critical findings" trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 ${extra:+"$extra"} "$name:build"
-}
-
-# image_steps: builds the web image and the test image, and scans both.
+# image_steps: builds the web image and the test image.
 # Once the first image is built, a run that fails from then on removes both (see end_run).
 # Reason: "--provenance=false" leaves out the build record that Docker attaches by default. The record holds the build time, so with it every build gets its own fingerprint, and removing a version from the registry would leave its image and layers behind.
 # Reason: "--pull" picks up a newer base image when the registry has one. UPGRADE_DAY, the date in UTC, makes the Dockerfiles' system package upgrade run again once a day, because Docker would otherwise reuse that step's result for as long as the base is unchanged, and package fixes would never arrive.
@@ -366,8 +358,6 @@ image_steps() {
   step "Build the image" docker build --provenance=false --pull --build-arg "UPGRADE_DAY=$upgrade_day" -t "$app_image:build" .
   trap end_run EXIT
   step "Build the test image" docker build --provenance=false --pull --build-arg "UPGRADE_DAY=$upgrade_day" -f e2e.Dockerfile -t "$test_image:build" .
-  scan_steps "image" "$app_image"
-  scan_steps "test image" "$test_image" --ignore-unfixed
 }
 
 # tidy_both: keeps only the latest build of each image on this machine, as <name>:build: it untags the push's versioned names and removes the previous builds.
@@ -420,7 +410,7 @@ send_described() {
   finish_release "$version" "$previous" "$previous_test" "$(describe_image "Web image" "$fingerprint" "$known")"$'\n'"$(describe_image "Web e2e image" "$test_fingerprint" "$known_test")" "$fingerprint"
 }
 
-# release_steps: pushes both scanned images, tags the commit, then describes the images and sends the test version.
+# release_steps: pushes both images, tags the commit, then describes the images and sends the test version.
 # Use it as: release_steps "<version>" "<previous image ID>" "<previous test image ID>" "<image known: yes or no>" "<test image known: yes or no>"
 release_steps() {
   local version=$1 previous=$2 previous_test=$3 known=$4 known_test=$5
@@ -453,7 +443,7 @@ versioned_release() {
   checked_release "$version" "$previous" "$previous_test"
 }
 
-# build_stage: notes the builds before, so they can be removed once new images are sent, builds and scans the new ones, then releases them.
+# build_stage: notes the builds before, so they can be removed once new images are sent, builds the new ones, then releases them.
 build_stage() {
   local previous previous_test
   previous=$(build_image_id "$app_image")
