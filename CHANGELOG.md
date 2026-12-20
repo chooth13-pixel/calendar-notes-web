@@ -2,6 +2,22 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.42 (2026-12-20)
+
+### Added
+
+- Add a scan review script
+- Generate the scan exceptions from one decisions file
+- Record each finding's title in the scan review
+
+### Changed
+
+- Leave the image scans to calendar-notes-gitops (pipeline)
+
+### Other
+
+- Review the scan exceptions (chore)
+
 ## web 1.0.41 (2026-12-17)
 
 ### Other
