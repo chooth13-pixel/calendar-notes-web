@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.43 (2026-12-21)
+
+### Other
+
+- Remove Xvfb, the X fonts and CUPS from the e2e image (chore)
+
 ## web 1.0.42 (2026-12-20)
 
 ### Added
