@@ -42,6 +42,7 @@ What phase 1 taught, across all the repos, is on the [lessons page](https://gith
 - [README pictures](#readme-pictures)
 - [Load test](#load-test)
 - [View timing](#view-timing)
+- [License](#license)
 
 ## See it run
 
@@ -375,3 +376,7 @@ cd gitops && PIPELINE_KUBECONFIG=<key-file> PIPELINE_CERTIFICATE=<cert-dir>/cale
 ```
 
 `<key-file>` is the pipelines' login, made by `calendar-notes-infra`, and `<cert-dir>/calendar-notes.crt` is the certificate the proxy serves, made as `calendar-notes-platform`'s README describes. The timings depend on the machine, so compare runs made on the same one.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
