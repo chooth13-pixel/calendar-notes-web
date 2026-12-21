@@ -39,7 +39,7 @@ describe('aaa-comments', () => {
   ])(
     `GIVEN a test missing its %s comment
     WHEN it is linted
-    THEN it fails, naming %s as missing`,
+    THEN it fails, naming that comment as missing`,
     (missing, comments) => {
       // Arrange
       const code = testWith(comments);

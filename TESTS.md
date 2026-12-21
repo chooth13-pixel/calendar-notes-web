@@ -2,15 +2,6 @@
 
 Every test in this repo follows these conventions: the unit tests (Vitest), the behavioral script tests (bats) and the end-to-end tests (Playwright).
 
-## Layout
-
-- `scripts/` holds the scripts: `pipeline.sh`, the test runner `script-tests.sh`, the audit check `audit-check.ts`, the scan review `scan-review.ts` and the exceptions generator `exceptions.ts`, with the npm audit steps they share in `lib/npm-audit.ts`, and the lint rule `eslint/aaa-comments.js`, which checks the arrange, act, assert comments below.
-- `scripts/tests/` holds the script tests: the test files (`*.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), the unit tests of the audit check, the scan review, the exceptions generator and their shared npm audit steps (`*.test.ts`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`).
-- The other unit tests sit next to the code they test, in `src/`.
-- `src/test-setup.ts` runs before the unit tests and gives jsdom the `<dialog>` behaviour it lacks: opening, closing with a `close` event, and Escape cancelling.
-- `e2e/` holds the end-to-end tests. Each spec imports `test` and `expect` straight from `@playwright/test`.
-- `load-test/` holds the k6 load test, run by hand (see the README's Load test section). The test conventions below don't apply to it: it is a load plan with pass rules, not a test of behaviour.
-
 ## Conventions
 
 - **Arrange, act, assert:** each test's body has three sections, in this order, each opened by a comment: `Arrange` sets up what the test needs, `Act` does the one thing under test, and `Assert` checks the result. When the shared setup already arranges everything, the `Arrange` comment says so. `npm run lint` checks this in the unit tests: a test fails the lint when a comment is missing or out of order. A comment counts when its first word is `Arrange`, `Act` or `Assert`.

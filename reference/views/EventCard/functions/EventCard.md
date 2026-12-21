@@ -8,7 +8,7 @@
 
 > **EventCard**(`__namedParameters`): `Element`
 
-Shows an event as a card with its colour strip; mini is the one-line version for a month cell, with a long title cut short. Clicking anywhere on the card calls `onEdit`.
+Shows an event as a card with its color strip; mini is the one-line version for a month cell, with a long title cut short. Clicking anywhere on the card calls `onEdit`.
 
 ## Parameters
 

@@ -51,7 +51,7 @@ export default defineConfig([
   },
   // Reason: TESTS.md asks for Arrange, Act and Assert comments in every unit test body, with the end-to-end tests as its exception.
   {
-    files: ['src/**/*.test.{ts,tsx}'],
+    files: ['src/**/*.test.{ts,tsx}', 'scripts/tests/**/*.test.{ts,js}'],
     plugins: { local: { rules: { 'aaa-comments': aaaComments } } },
     rules: { 'local/aaa-comments': 'error' },
   },

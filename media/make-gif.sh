@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.." || exit 1
 trap 'exit 130' INT
 
 readonly image="calendar-notes-ffmpeg:local"
-# Reason: a palette made from the recording itself keeps the GIF's colours close to the screen's, and 10 frames a second at 960 pixels wide keeps the file small.
+# Reason: a palette made from the recording itself keeps the GIF's colors close to the screen's, and 10 frames a second at 960 pixels wide keeps the file small.
 readonly filter="fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse"
 
 # fail: prints the message as an error and fails.

@@ -121,7 +121,7 @@ describe('EventForm', () => {
 
     it(`GIVEN a holiday with notes and a blue strip
       WHEN its edit form opens
-      THEN the title, notes, colour and holiday tick are filled in from the event`, async () => {
+      THEN the title, notes, color and holiday tick are filled in from the event`, async () => {
       // Arrange
       const store = await IndexedDbEventStore.open();
       const event = await store.add({
@@ -162,7 +162,7 @@ describe('EventForm', () => {
     it(`GIVEN the edit form for a blue holiday with notes on 9 December, with the Date changed to 11 December
       WHEN the user saves
       THEN the saved event is on 11 December
-      AND its title, notes, colour and holiday mark are unchanged`, async () => {
+      AND its title, notes, color and holiday mark are unchanged`, async () => {
       // Arrange
       const store = await IndexedDbEventStore.open();
       const event = await store.add({
@@ -261,7 +261,7 @@ describe('EventForm', () => {
     it(`GIVEN the edit form for an event with notes and a blue strip, with the notes cleared and No color picked
       WHEN the user saves
       THEN the saved event has no notes
-      AND no colour`, async () => {
+      AND no color`, async () => {
       // Arrange
       const store = await IndexedDbEventStore.open();
       const event = await store.add({

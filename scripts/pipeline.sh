@@ -3,9 +3,22 @@
 # The calendar-notes-web pipeline. Stages run fastest first, and a failing stage stops the run.
 # It runs only on a test branch, and main moves forward only when a run passes, so main holds only changes whose run passed. The run passes only when calendar-notes-gitops's run on its version passes too, end-to-end tests included, so main holds only versions that passed them.
 #
-#   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, the commit has no version yet, every commit on the branch has a typed message (scripts/commit-message.sh), and calendar-notes-gitops can take a test version now (its pin.sh --check), so a folder there with unfinished work stops the run before anything is built.
+#   Branch check:             all of these hold:
+#     - the run is on a test branch
+#     - everything is committed
+#     - main has not moved past it
+#     - the commit has no version yet
+#     - every commit on the branch has a typed message (scripts/commit-message.sh)
+#     - calendar-notes-gitops can take a test version now (its pin.sh --check), so a folder there with unfinished work stops the run before anything is built
 #   Stage 0, pipeline checks: lint and layout check of the shell scripts (scripts/shell-checks.sh), which fails when ShellCheck or shfmt is missing, then a secret scan of every commit (scripts/secret-scan.sh), which fails when gitleaks is missing.
-#   Stage 1, quick checks:    format check, type check, lint with code analysis, a check that the scan exceptions match the decisions file, security scan, script tests, which fail when bats is missing.
+#   Stage 1, quick checks:    these checks:
+#     - format check
+#     - type check
+#     - lint with code analysis
+#     - code reference check
+#     - a check that the scan exceptions match the decisions file
+#     - security scan
+#     - script tests, which fail when bats is missing
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and its test image, which holds the end-to-end tests. Both are scanned in calendar-notes-gitops's run on the test version, not here. The images then get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it, and calendar-notes-gitops's pipeline runs on it. Only the latest build of each image is kept on this machine. When that pipeline fails, in its end-to-end tests or anywhere else, such as on a stopped cluster, the run fails here, so main stays where it was and the test branch is kept.
 #   Run end:                  a run that tagged its commit but ends, in any way, before main moves removes that tag again, so the next run can use the same version. calendar-notes-gitops's image cleanup frees the version's names in the registry when its run on the version failed.
@@ -188,7 +201,10 @@ registry_fingerprint() {
 # Reason: naming the image types the registry may hold lets it answer about an image of any of these types.
 readonly image_types="application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
 
-# registry_answer: asks the registry whether it holds a file of one image by its fingerprint, and prints the answer code: 200 when it does, 404 when it does not, and anything else when it could not answer.
+# registry_answer: asks the registry whether it holds a file of one image by its fingerprint, and prints the answer code:
+# - 200 when it does
+# - 404 when it does not
+# - anything else when it could not answer
 # Use it as: registry_answer "<image name>" "<blobs or manifests>" "<fingerprint>"
 registry_answer() {
   local name=$1 kind=$2 id=$3
@@ -238,7 +254,12 @@ readonly gitops_repo="${GITOPS_REPO:-../calendar-notes-gitops}"
 # Whether calendar-notes-gitops's pipeline ran on the test version and failed, in any way. send_test_version sets it, and check_gitops_passed reads it.
 gitops_failed=no
 
-# send_test_version: hands this app's name, the version, the web image's registry fingerprint and the image lines to calendar-notes-gitops's pin.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline. Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
+# send_test_version: hands these to calendar-notes-gitops's pin.sh, which pins them on that repo's own test branch, test/web-<version>, and starts its pipeline:
+# - this app's name
+# - the version
+# - the web image's registry fingerprint
+# - the image lines
+# Only calendar-notes-gitops writes its own desired state, so this script knows nothing of its files or branches.
 # The pipeline in calendar-notes-gitops runs inside the call. pin.sh ends with 3 when that pipeline failed, in any way, noted for check_gitops_passed, which stops this run before main moves. A pin that can't be made, such as when that folder got uncommitted changes during this run, leaves nothing behind there.
 # Use it as: send_test_version "<version>" "<image lines>" "<fingerprint>"
 send_test_version() {

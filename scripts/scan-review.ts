@@ -1,6 +1,12 @@
 // Scan review of the npm libraries.
 //
-// Finds the high and critical vulnerabilities with npm audit, which never reads audit-allow.json, and updates the decisions file, security/exceptions.yaml, for a person to decide on each one: upgrade, fix, replace, mitigate, mark it not affected, or accept it for now.
+// Finds the high and critical vulnerabilities with npm audit, which never reads audit-allow.json, and updates the decisions file, security/exceptions.yaml, for a person to decide on each one:
+// - upgrade
+// - fix
+// - replace
+// - mitigate
+// - mark it not affected
+// - accept it for now
 //
 //   Decisions file: security/exceptions.yaml, grouped by dependency (an npm library), one entry per finding. A new finding is added as an undecided draft. A decided one keeps its decision, unless its packages changed, which makes it undecided again, keeping its reason. A finding that is gone is dropped.
 //   Summary:        the entries added, reopened and dropped, and how many are kept and still undecided.
@@ -104,7 +110,13 @@ function fixedIn(fixAvailable: Fix | undefined): string[] {
   return [`${fixAvailable.name}@${fixAvailable.version}${major}`];
 }
 
-// Today's high and critical findings from an npm audit report, in the decisions file's layout: one dependency per vulnerable library, one entry per finding, each with its title, the library's installed versions from the lock file, where they are installed, the severity and the fix npm audit offers, and no decisions yet.
+// Today's high and critical findings from an npm audit report, in the decisions file's layout: one dependency per vulnerable library, one entry per finding, each with:
+// - its title
+// - the library's installed versions from the lock file
+// - where they are installed
+// - the severity
+// - the fix npm audit offers
+// - no decisions yet
 function currentFindings(
   report: AuditReport,
   lock: Lock,

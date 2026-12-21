@@ -35,7 +35,7 @@ describe('EventCard', () => {
     expect(screen.getByRole('article', { name: 'Team lunch' })).toBeDefined();
   });
 
-  // Reason: a label, not only a colour, so the difference also reaches screen readers and colour-blind users.
+  // Reason: a label, not only a color, so the difference also reaches screen readers and color-blind users.
   it(`GIVEN a holiday and an ordinary event
     WHEN their cards show
     THEN only the holiday's card is marked "Holiday"`, () => {

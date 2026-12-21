@@ -1,5 +1,10 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker and curl, and a mock pin.sh in the gitops folder. They check the shell checks and secret scan a run starts with, a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves and stays. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker, curl and git-cliff, and a mock pin.sh in the gitops folder. They check:
+# - the shell checks and secret scan a run starts with
+# - a release on a test branch, with the web image and its test image
+# - the branch check's refusals
+# - how main moves and stays
+# The layout follows TESTS.md.
 
 load helpers
 

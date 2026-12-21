@@ -71,7 +71,10 @@ set_package_version() {
   git -C "$WEB" diff --quiet || git -C "$WEB" commit --quiet --all --message "Set version $version"
 }
 
-# stub_registry_answer: sets the answer code the mock registry gives when asked whether it holds an image: 200 when it does, 404 when it does not, anything else when it can't answer.
+# stub_registry_answer: sets the answer code the mock registry gives when asked whether it holds an image:
+# - 200 when it does
+# - 404 when it does not
+# - anything else when it can't answer
 # Use it as: stub_registry_answer <code>
 stub_registry_answer() {
   local code=$1

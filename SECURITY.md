@@ -19,7 +19,16 @@ Events are stored as plain objects in the browser's IndexedDB, read and written 
 The event form offers only the colors in `EVENT_COLORS` (`src/views/EventForm.tsx`), but stored events and imported files may hold other colors, such as one added by a newer version, and those are kept. A color is applied through a React style object, which sets that one CSS property only, so an unexpected value is ignored by the browser and can't add other styles or run code.
 
 ## Import checks
-An imported file is checked before anything is stored (`src/data/import-file.ts`): it must be an export file, and each event's fields are checked and cleaned to the app's own rules (text trimmed, a title, a real calendar day, a color given as text, valid timestamps, a true or false holiday mark). Fields the app doesn't know are kept as they are, so newer data survives a rollback. If any event fails, the whole file is refused and the stored events stay unchanged.
+An imported file is checked before anything is stored (`src/data/import-file.ts`): it must be an export file, and each event's fields are checked and cleaned to the app's own rules:
+
+- text trimmed
+- a title
+- a real calendar day
+- a color given as text
+- valid timestamps
+- a true or false holiday mark
+
+Fields the app doesn't know are kept as they are, so newer data survives a rollback. If any event fails, the whole file is refused and the stored events stay unchanged.
 
 ## Security headers
 nginx sends three security headers with every response, set once in `nginx.conf`:

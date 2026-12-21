@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Checks commit messages against Conventional Commits: a type, then an optional scope in brackets, an optional "!" for a breaking change, ": " and a short summary, such as "feat: add the week view" or "fix(security): escape event titles". Git's own merge messages, which start with "Merge ", are let through.
+# Checks commit messages against Conventional Commits:
+# - a type
+# - an optional scope in brackets
+# - an optional "!" for a breaking change
+# - ": " and a short summary
+# Such as "feat: add the week view" or "fix(security): escape event titles". Git's own merge messages, which start with "Merge ", are let through.
 # Use it as: scripts/commit-message.sh <file holding the message>
 # To check every commit in a range, use it as: scripts/commit-message.sh --range main..HEAD
 

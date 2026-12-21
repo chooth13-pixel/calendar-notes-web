@@ -20,7 +20,7 @@ async function accessibilityProblems(page: Page): Promise<string[]> {
 const wednesday = (page: Page) =>
   page.getByRole('region', { name: 'Wed 9 Dec' });
 
-// Reason: a holiday with a colour shows every part an event card can show, so the scans see them all.
+// Reason: a holiday with a color shows every part an event card can show, so the scans see them all.
 async function addHoliday(page: Page, title: string): Promise<void> {
   await wednesday(page).click();
   const form = page.getByRole('dialog');

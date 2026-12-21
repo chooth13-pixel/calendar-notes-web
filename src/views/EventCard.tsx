@@ -5,7 +5,7 @@ const article = (event: CalendarEvent, mini: boolean): string =>
   `group relative rounded border border-gray-200 border-l-gray-400 ${mini ? 'flex items-baseline gap-1 border-l-4 px-1 text-sm' : 'border-l-8 p-2'} ${event.isHoliday ? 'bg-amber-50' : 'bg-white'} hover:bg-amber-100`;
 
 /**
- * Shows an event as a card with its colour strip; mini is the one-line version for a month cell, with a long title cut short. Clicking anywhere on the card calls `onEdit`.
+ * Shows an event as a card with its color strip; mini is the one-line version for a month cell, with a long title cut short. Clicking anywhere on the card calls `onEdit`.
  * @example <EventCard event={event} onEdit={() => edit(event)} mini />
  */
 export const EventCard = ({
@@ -22,7 +22,7 @@ export const EventCard = ({
     <article
       aria-labelledby={id}
       className={article(event, mini)}
-      // Reason: inline, because Tailwind only keeps class names written out in full, and an event's colour is only known at run time.
+      // Reason: inline, because Tailwind only keeps class names written out in full, and an event's color is only known at run time.
       style={event.color ? { borderLeftColor: event.color } : undefined}
     >
       <h3

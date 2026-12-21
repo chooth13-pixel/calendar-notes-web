@@ -3,7 +3,10 @@ import { type CalendarEvent } from '../src/data/event-store';
 import { sampleEvents } from '../src/dev/sample-events';
 import { seedStore } from '../view-timing/seed';
 
-// Makes the README's pictures from the sample events: `media/screenshot.png`, the week view, and `media/demo.webm`, a short walk through the day, week and month views that adds an event. The README says how to turn the recording into `media/demo.gif`.
+// Makes the README's pictures from the sample events:
+// - `media/screenshot.png`, the week view
+// - `media/demo.webm`, a short walk through the day, week and month views that adds an event
+// The README says how to turn the recording into `media/demo.gif`.
 // Use it as: BASE_URL=<address> npm run media
 
 const shownDay = '2026-12-09';

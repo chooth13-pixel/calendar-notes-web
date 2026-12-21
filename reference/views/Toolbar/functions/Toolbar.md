@@ -8,7 +8,11 @@
 
 > **Toolbar**(`__namedParameters`): `Element`
 
-The page's header: Today, previous and next buttons, the heading for the view's date, the view tabs, and `menu` at its right end.
+The page's header:
+- Today, previous and next buttons
+- the heading for the view's date
+- the view tabs
+- `menu` at its right end
 
 ## Parameters
 

@@ -4,7 +4,7 @@ Part of Calendar Notes, with its docs in [`calendar-notes`](https://github.com/c
 
 Calendar Notes is a date-only calendar web app: each event is a note on a day, with no times. It keeps its events in the browser and opens even when the server is off. This repo is the app itself: a React app served by nginx, built and tested by a local pipeline that hands each passing version to the GitOps repo for an end-to-end run before it can go live. The app is small on purpose; the point is how it is built, tested and shipped.
 
-![The week view, with holidays, colours and a long title](media/screenshot.png)
+![The week view, with holidays, colors and a long title](media/screenshot.png)
 
 - **Data stays in the browser**, in IndexedDB, behind a store interface that a server-backed store can replace later.
 - **Every change is tested before `main` moves:** format, types, lint, a security audit, unit and script tests, then scans of both images and end-to-end tests in `calendar-notes-gitops`, in a throwaway test stack.
@@ -69,11 +69,13 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 | `src/hooks/` | React hooks that load and save events through TanStack Query | [hooks](reference/README.md#modules) |
 | `src/dates/` | Calendar-day helpers: today, weeks, months, labels and moving by a day, week or month | [dates](reference/README.md#modules) |
 | `src/dev/` | The dev server's seed panel and sample events | [dev](reference/README.md#modules) |
-| `e2e/` | End-to-end tests, packed into the test image | |
-| `scripts/` | `pipeline.sh`, its tests, the shell, secret, audit, docs and commit message checks, the scan review, and the exceptions generator | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
+| `src/**/*.test.ts(x)`, `src/test-setup.ts` | The other unit tests, next to the code they test, and the setup run before them, which gives jsdom the `<dialog>` behaviour it lacks: opening, closing with a `close` event, and Escape cancelling | [TESTS.md](TESTS.md) |
+| `e2e/` | End-to-end tests, packed into the test image. Each spec imports `test` and `expect` straight from `@playwright/test` | [TESTS.md](TESTS.md) |
+| `scripts/` | `pipeline.sh`; the test runner, `script-tests.sh`; the shell, secret, docs and commit message checks; the audit check `audit-check.ts`, the scan review `scan-review.ts` and the exceptions generator `exceptions.ts`, with the npm audit steps they share in `lib/npm-audit.ts`; and the lint rule `eslint/aaa-comments.js`, which checks the tests' arrange, act, assert comments | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
+| `scripts/tests/` | The script tests (`*.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), the unit tests of the audit check, the scan review, the exceptions generator and their shared npm audit steps (`*.test.ts`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`) | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `security/` | The scan review's decisions file | [Scan review](#scan-review) |
 | `media/` | The scripts that make this README's pictures, and the ffmpeg image recipe for its GIF | |
-| `load-test/`, `view-timing/` | Load and timing checks, run by hand | |
+| `load-test/`, `view-timing/` | Load and timing checks, run by hand. The k6 load test is a load plan with pass rules, not a test of behaviour, so the test conventions don't apply to it | [Load test](#load-test) |
 
 ## Checks
 From `npm run check` on web 1.0.39, in the order the pipeline runs them:
@@ -131,9 +133,24 @@ A scan review decides on every high and critical finding again, at least before 
 ```sh
 npm run scan-review
 ```
-It runs `npm audit`, which never reads the allow list, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by library, with its title, installed versions, where they are installed, the severity and the fix npm audit offers. A new finding comes in as `undecided`; a decided one keeps its decision until its versions change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment explains each field and action.
+It runs `npm audit`, which never reads the allow list, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by library, with:
 
-The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its impact, risk, action and reason. Then write the allow list from the decisions file, and commit both:
+- its title
+- installed versions
+- where they are installed
+- the severity
+- the fix npm audit offers
+
+A new finding comes in as `undecided`; a decided one keeps its decision until its versions change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment explains each field and action.
+
+The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its:
+
+- impact
+- risk
+- action
+- reason
+
+Then write the allow list from the decisions file, and commit both:
 ```sh
 npm run exceptions
 ```
@@ -146,7 +163,17 @@ A run that stops at "Security scan of the libraries" names each advisory with it
 3. Run `npm run exceptions`, then commit the decisions file and the allow list.
 
 ## Data layer
-The app keeps its events in the browser, in IndexedDB, through the [idb](https://github.com/jakearchibald/idb) library. The rest of the app sees only `EventStore`, an interface in `src/data/event-store.ts` with seven methods: `add`, `get`, `list`, `update`, `delete`, `clear` and `replaceAll`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place. `openEventStore()` in `open-event-store.ts` is the one place that picks the store. Each file's details are in the [code reference](reference/README.md#modules).
+The app keeps its events in the browser, in IndexedDB, through the [idb](https://github.com/jakearchibald/idb) library. The rest of the app sees only `EventStore`, an interface in `src/data/event-store.ts` with seven methods:
+
+- `add`
+- `get`
+- `list`
+- `update`
+- `delete`
+- `clear`
+- `replaceAll`
+
+It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place. `openEventStore()` in `open-event-store.ts` is the one place that picks the store. Each file's details are in the [code reference](reference/README.md#modules).
 
 Two methods have a catch worth knowing:
 
@@ -197,7 +224,7 @@ Every view, the event form and the data menu are scanned with [axe](https://gith
 Two things to know when changing a view:
 
 - Show a date with date-fns: `parseISO` reads `YYYY-MM-DD` as a local date, and `format` gives the same text in every browser. `new Date('YYYY-MM-DD')` reads it as UTC, and `Intl.DateTimeFormat` output differs between browsers and Node.
-- Set an event's colour with an inline style, not a class name: Tailwind keeps only class names it finds written out in full.
+- Set an event's color with an inline style, not a class name: Tailwind keeps only class names it finds written out in full.
 
 ## Offline opening
 A service worker, built by [vite-plugin-pwa](https://vite-pwa-org.netlify.app), keeps the page, its script and its styles in the browser, so the app opens even when the web server doesn't answer, with its events from browser storage as always. A new version downloads in the background and waits until **Reload** is tapped in the notice, so an edit in progress is never lost. Browsers allow a service worker only on https or `localhost`, and only a real build makes one, not `npm run dev`. The `offline` end-to-end test checks it.
@@ -239,15 +266,29 @@ Stages run fastest first, and a failing stage stops the run.
 |---|---|---|
 | Branch check | Checks the branch, that every file is committed, that `main` has not moved since the branch began, that the commit has no version yet, that every commit message has a type, and that `calendar-notes-gitops` can take a test version now (`pin.sh --check`) | Any other branch, such as `dev`; an uncommitted file; `main` having moved (bring the branch up to date, which starts a fresh run); a commit that already has a version (add a new commit, such as an empty one); a message without a type; or a `calendar-notes-gitops` folder with uncommitted changes |
 | 0. Pipeline checks | `npm run check:shell`, `check:secrets` | A ShellCheck finding or a badly laid out shell script, or ShellCheck or shfmt missing; a commit holding a key, token or password, or gitleaks missing |
-| 1. Quick checks | `format:check`, `typecheck`, `lint`, `audit`, `test:scripts` | A badly formatted file, a type error, a lint error, a high or critical security finding, or a failing script test |
+| 1. Quick checks | `format:check`, `typecheck`, `lint`, `docs:check`, `exceptions -- --check`, `audit`, `test:scripts` | A badly formatted file, a type error, a lint error, an out-of-date code reference, scan exceptions that don't match the decisions file, a high or critical security finding, or a failing script test |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
 | 3. Build | Builds the web image and the test image, pushes both with the next version, tags the commit, and hands the version to `calendar-notes-gitops`, whose run scans both images (see [Test version](#test-version)) | A failing build, a failing push, a version the registry already has, or a failed `calendar-notes-gitops` run |
 | Move main | Commits the version's changelog section (see [Changelog](#changelog)), fast-forwards `main` to it, and deletes the test branch | `main` can't be fast-forwarded |
 
-Stage 0 needs ShellCheck, shfmt and gitleaks on the PATH, or named in `SHELLCHECK`, `SHFMT` and `GITLEAKS`; a run started by a hook takes them from `git config pipeline.shellcheck <tools-dir>/shellcheck`, `git config pipeline.shfmt <tools-dir>/shfmt` and `git config pipeline.gitleaks <tools-dir>/gitleaks` when they are not set. Stage 3 needs Docker, a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
+Stage 0 needs ShellCheck, shfmt and gitleaks on the PATH, or named in `SHELLCHECK`, `SHFMT` and `GITLEAKS`; a run started by a hook takes them from these settings when they are not set:
+
+- ShellCheck, from `git config pipeline.shellcheck <tools-dir>/shellcheck`
+- shfmt, from `git config pipeline.shfmt <tools-dir>/shfmt`
+- gitleaks, from `git config pipeline.gitleaks <tools-dir>/gitleaks`
+
+Stage 3 needs Docker, a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ### Script tests
-`npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in `scripts/tests/fakes/` in place of `npm`, `docker`, `curl` and gitops's `pin.sh`, so it needs no Docker, registry or cluster. The tests are in `scripts/tests/pipeline-run.bats`, and their conventions in [TESTS.md](TESTS.md). Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
+`npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in `scripts/tests/fakes/` in place of:
+
+- `npm`
+- `docker`
+- `curl`
+- `git-cliff`
+- gitops's `pin.sh`
+
+So it needs no Docker, registry or cluster. The tests are in `scripts/tests/pipeline-run.bats`, and their conventions in [TESTS.md](TESTS.md). Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
 
 ### Starting on a test branch
 Git hooks in `.githooks/` start the pipeline whenever a test branch changes: a commit, a merge or a rebase. A change on any other branch starts nothing, and a commit or merge commit on `main` is refused, because `main` only moves when a run passes. Switch the hooks on once in each copy of the repo:
@@ -267,7 +308,14 @@ Changes are made on `dev`. When a change is ready, make a branch named `test/<na
 | `post-commit`, `post-merge`, `post-rewrite` | Run the pipeline on a test branch |
 
 ### Test version
-After the push, the script hands the app's name, `web`, the version, the web image's fingerprint and the image lines to `calendar-notes-gitops`'s `pin.sh`, which pins them on that repo's own test branch and starts its run. This run waits for it: `main` moves only when that run passes. When it fails, the version's tag is removed and that repo frees the version's names in the registry, so the next run uses the same version. How the pin and its run work is in that repo's README.
+After the push, the script hands these to `calendar-notes-gitops`'s `pin.sh`, which pins them on that repo's own test branch and starts its run:
+
+- the app's name, `web`
+- the version
+- the web image's fingerprint
+- the image lines
+
+This run waits for it: `main` moves only when that run passes. When it fails, the version's tag is removed and that repo frees the version's names in the registry, so the next run uses the same version. How the pin and its run work is in that repo's README.
 
 The test image holds the end-to-end tests, built from `e2e.Dockerfile` with only Chromium's headless shell, so `calendar-notes-gitops` needs no copy of this repo. Its Playwright and `@axe-core/playwright` versions must match `package-lock.json`, so change them together. `calendar-notes-gitops` scans it, stopping only on findings that already have a fix, as it is never deployed.
 
@@ -316,7 +364,12 @@ curl -s http://localhost:5001/v2/calendar-notes-web/tags/list
 ```
 
 ## README pictures
-`media/capture.spec.ts` makes this README's pictures from the sample events, with the clock fixed on one day so each run gives the same pictures: `media/screenshot.png`, the week view, and `media/demo.webm`, a walk through the views that adds an event. Run it after a change to how the app looks, against a built app, as the dev server shows its seed panel:
+`media/capture.spec.ts` makes this README's pictures from the sample events, with the clock fixed on one day so each run gives the same pictures:
+
+- `media/screenshot.png`, the week view
+- `media/demo.webm`, a walk through the views that adds an event
+
+Run it after a change to how the app looks, against a built app, as the dev server shows its seed panel:
 
 ```sh
 npm run build && npx vite preview --port 4173
