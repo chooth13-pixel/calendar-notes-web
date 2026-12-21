@@ -1,8 +1,8 @@
 # calendar-notes-web
 
-Part of Calendar Notes, with its docs in [`calendar-notes-docs`](https://github.com/chooth13-pixel/calendar-notes-docs) and its sibling repos [`calendar-notes-gitops`](https://github.com/chooth13-pixel/calendar-notes-gitops), [`calendar-notes-infra`](https://github.com/chooth13-pixel/calendar-notes-infra) and [`calendar-notes-platform`](https://github.com/chooth13-pixel/calendar-notes-platform).
+Part of Calendar Notes, with its docs in [`calendar-notes`](https://github.com/chooth13-pixel/calendar-notes) and its sibling repos [`calendar-notes-gitops`](https://github.com/chooth13-pixel/calendar-notes-gitops), [`calendar-notes-infra`](https://github.com/chooth13-pixel/calendar-notes-infra) and [`calendar-notes-platform`](https://github.com/chooth13-pixel/calendar-notes-platform).
 
-Calendar Notes is a calendar web app that keeps its events in the browser and opens even when the server is off. This repo is the app itself: a React app served by nginx, built and tested by a local pipeline that hands each passing version to the GitOps repo for an end-to-end run before it can go live. The app is small on purpose; the point is how it is built, tested and shipped.
+Calendar Notes is a date-only calendar web app: each event is a note on a day, with no times. It keeps its events in the browser and opens even when the server is off. This repo is the app itself: a React app served by nginx, built and tested by a local pipeline that hands each passing version to the GitOps repo for an end-to-end run before it can go live. The app is small on purpose; the point is how it is built, tested and shipped.
 
 ![The week view, with holidays, colours and a long title](media/screenshot.png)
 
@@ -11,7 +11,7 @@ Calendar Notes is a calendar web app that keeps its events in the browser and op
 - **Fast to load:** ready-made Brotli and gzip copies of every text file, with load-time and script size budgets checked by Lighthouse on every `calendar-notes-gitops` run.
 - **Works offline and for keyboard users:** a service worker keeps the app, and every view is scanned for accessibility on each end-to-end run.
 
-What phase 1 taught, across all the repos, is on the [lessons page](https://github.com/chooth13-pixel/calendar-notes-docs/blob/main/explanation/lessons/01-offline.md).
+What phase 1 taught, across all the repos, is on the [lessons page](https://github.com/chooth13-pixel/calendar-notes/blob/main/explanation/lessons/01-offline.md).
 
 ## Contents
 - [See it run](#see-it-run)
@@ -161,7 +161,7 @@ A schema change takes these steps:
 1. **A compatible change (minor):** add the new field to `CalendarEvent` as optional, where "missing" means what an older app already does. Bump the minor number in `package.json`.
 2. **A breaking change (major):** a renamed or removed field, a field that changes meaning, or a new index. Bump the major number in `package.json`, and add a step to `SCHEMA_STEPS` in `schema-upgrades.ts` keyed by the new major, if stored events need changing.
 3. Add a test that saves events as the version before left them, then opens the store.
-4. Update the shared event schema in `calendar-notes-docs` (`explanation/design/schemas/event.md`).
+4. Update the shared event schema in `calendar-notes` (`explanation/design/schemas/event.md`).
 
 If an upgrade step fails, the whole upgrade is cancelled and the database keeps its old version and events.
 
