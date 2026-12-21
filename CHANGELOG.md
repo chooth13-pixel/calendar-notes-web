@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.44 (2026-12-21)
+
+### Other
+
+- Lint and format the bash scripts (ci)
+
 ## web 1.0.43 (2026-12-21)
 
 ### Other
