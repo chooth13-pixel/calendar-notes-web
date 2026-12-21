@@ -12,7 +12,7 @@
     "docs:check": "node scripts/docs-check.js",
     "audit": "node scripts/audit-check.ts",
     "hooks:on": "git config core.hooksPath .githooks && git config branch.main.mergeoptions --no-ff",
-    "check": "npm run check:shell && npm run format:check && npm run typecheck && npm run lint && npm run docs:check && npm run exceptions -- --check && npm run audit && npm run test:scripts && npm test",
+    "check": "npm run check:shell && npm run check:secrets && npm run format:check && npm run typecheck && npm run lint && npm run docs:check && npm run exceptions -- --check && npm run audit && npm run test:scripts && npm test",
     "test": "vitest run --coverage",
     "test:scripts": "scripts/script-tests.sh",
     "test:e2e": "playwright test",
@@ -23,6 +23,7 @@
     "format:check": "prettier --check .",
     "format:shell": "scripts/shell-checks.sh --fix",
     "check:shell": "scripts/shell-checks.sh",
+    "check:secrets": "scripts/secret-scan.sh",
     "scan-review": "node scripts/scan-review.ts",
     "exceptions": "node scripts/exceptions.ts"
   },

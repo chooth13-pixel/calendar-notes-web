@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker and curl, and a mock pin.sh in the gitops folder. They check a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves and stays. The layout follows TESTS.md.
+# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker and curl, and a mock pin.sh in the gitops folder. They check the shell checks and secret scan a run starts with, a release on a test branch, with the web image and its test image, the branch check's refusals, and how main moves and stays. The layout follows TESTS.md.
 
 load helpers
 
@@ -8,6 +8,29 @@ setup() {
   set_up_repos
 }
 
+# Feature: Pipeline checks
+
+# GIVEN a new commit after v0.2.0 on a test branch
+# WHEN the pipeline runs
+# THEN the shell checks run, with ShellCheck and shfmt
+# AND the secret scan runs, with gitleaks
+@test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the shell checks run, with ShellCheck and shfmt, and the secret scan runs, with gitleaks" {
+  # Arrange
+  set_package_version 0.2.0
+  tag_version 0.2.0
+  set_branch test/change
+  stub_registry_versions 0.2.0
+  stub_registry_answer 404
+
+  # Act
+  run "$WEB/scripts/pipeline.sh"
+
+  # Assert
+  run grep --fixed-strings --line-regexp "npm run --silent check:shell" "$FAKE_LOG"
+  assert_success
+  run grep --fixed-strings --line-regexp "npm run --silent check:secrets" "$FAKE_LOG"
+  assert_success
+}
 # Feature: Image build
 
 # GIVEN a new commit after v0.2.0 on a test branch

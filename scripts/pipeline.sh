@@ -4,7 +4,7 @@
 # It runs only on a test branch, and main moves forward only when a run passes, so main holds only changes whose run passed. The run passes only when calendar-notes-gitops's run on its version passes too, end-to-end tests included, so main holds only versions that passed them.
 #
 #   Branch check:             the run is on a test branch, everything is committed, main has not moved past it, the commit has no version yet, every commit on the branch has a typed message (scripts/commit-message.sh), and calendar-notes-gitops can take a test version now (its pin.sh --check), so a folder there with unfinished work stops the run before anything is built.
-#   Stage 0, pipeline checks: lint and layout check of the shell scripts (scripts/shell-checks.sh), which fails when ShellCheck or shfmt is missing.
+#   Stage 0, pipeline checks: lint and layout check of the shell scripts (scripts/shell-checks.sh), which fails when ShellCheck or shfmt is missing, then a secret scan of every commit (scripts/secret-scan.sh), which fails when gitleaks is missing.
 #   Stage 1, quick checks:    format check, type check, lint with code analysis, a check that the scan exceptions match the decisions file, security scan, script tests, which fail when bats is missing.
 #   Stage 2, unit tests:      with a coverage report that never stops the run.
 #   Stage 3, build:           the web image and its test image, which holds the end-to-end tests. Both are scanned in calendar-notes-gitops's run on the test version, not here. The images then get the next version, are pushed to the registry, and the commit is tagged with the version. The version is then sent to calendar-notes-gitops's pin.sh as a test version, pinned with the web image's registry fingerprint, with a line for each image that says whether the registry already held it, and calendar-notes-gitops's pipeline runs on it. Only the latest build of each image is kept on this machine. When that pipeline fails, in its end-to-end tests or anywhere else, such as on a stopped cluster, the run fails here, so main stays where it was and the test branch is kept.
@@ -331,6 +331,7 @@ drop_test_branch() {
 
 pipeline_checks() {
   step "Lint and layout check of the shell scripts" env REQUIRE_SHELL_TOOLS=1 npm run --silent check:shell
+  step "Secret scan of every commit" env REQUIRE_GITLEAKS=1 npm run --silent check:secrets
 }
 
 # Reason: the format check goes first because it is the cheapest check.
