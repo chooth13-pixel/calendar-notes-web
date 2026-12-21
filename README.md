@@ -57,7 +57,7 @@ npm run dev
 
 The script tests use bats, kept as git submodules in `scripts/tests/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
 
-Developing needs only this repo: the dev server, `npm run check` and `npm run test:scripts` run with Node alone. Releasing a version needs the rest of the setup: the pipeline hands each version to `calendar-notes-gitops`, which tests it in a throwaway test stack in the cluster that `calendar-notes-infra` builds, behind the https proxy that `calendar-notes-platform` installs, with Docker, the local image registry and the certificate in place (see [Pipeline](#pipeline)).
+Developing needs only this repo: the dev server, `npm run check` and `npm run test:scripts` run with Node alone. `npm run check` also lints the shell scripts with [ShellCheck](https://github.com/koalaman/shellcheck#installing) 0.12 and checks their layout with [shfmt](https://github.com/mvdan/sh#shfmt) 3.15 when both are installed, and skips that with a warning when they aren't; the pipeline needs both. Releasing a version needs the rest of the setup: the pipeline hands each version to `calendar-notes-gitops`, which tests it in a throwaway test stack in the cluster that `calendar-notes-infra` builds, behind the https proxy that `calendar-notes-platform` installs, with Docker, the local image registry and the certificate in place (see [Pipeline](#pipeline)).
 
 ## Where it lives
 
@@ -69,7 +69,7 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 | `src/dates/` | Calendar-day helpers: today, weeks, months, labels and moving by a day, week or month | [dates](reference/README.md#modules) |
 | `src/dev/` | The dev server's seed panel and sample events | [dev](reference/README.md#modules) |
 | `e2e/` | End-to-end tests, packed into the test image | |
-| `scripts/` | `pipeline.sh`, its tests, the audit, docs and commit message checks, the scan review, and the exceptions generator | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
+| `scripts/` | `pipeline.sh`, its tests, the shell, audit, docs and commit message checks, the scan review, and the exceptions generator | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
 | `security/` | The scan review's decisions file | [Scan review](#scan-review) |
 | `media/` | The scripts that make this README's pictures, and the ffmpeg image recipe for its GIF | |
 | `load-test/`, `view-timing/` | Load and timing checks, run by hand | |
@@ -108,8 +108,8 @@ The end-to-end suite has 28 tests in 9 files, run in the test stack by every `ca
 | `npm run media:gif` | Turns the recording into the README's GIF (see [README pictures](#readme-pictures)) |
 | `npm run time:views` | Times the views and importing with many events stored (see [View timing](#view-timing)) |
 | `npm run build` | Builds the app into `dist/` |
-| `npm run format:check:pipeline` | Checks the layout of `pipeline.sh` with shfmt's rules, and changes nothing |
-| `npm run format:pipeline` | Fixes the layout of `pipeline.sh` in place |
+| `npm run check:shell` | Lints the shell scripts with ShellCheck and checks their layout with shfmt, and changes nothing (`scripts/shell-checks.sh`). Without either tool, it skips with a warning and passes, but in the pipeline it fails |
+| `npm run format:shell` | Fixes the layout of the shell scripts in place with shfmt |
 
 `package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix, and gives `workbox-build` `glob` 15 to match. TypeDoc keeps `minimatch` 10 of its own, as it fails with 11; its two moderate findings don't block. Remove each part once the tools ask for version 11 themselves, and check with `npm audit` that it stays clean.
 
@@ -236,13 +236,13 @@ Stages run fastest first, and a failing stage stops the run.
 | Stage | What runs | What stops the run |
 |---|---|---|
 | Branch check | Checks the branch, that every file is committed, that `main` has not moved since the branch began, that the commit has no version yet, that every commit message has a type, and that `calendar-notes-gitops` can take a test version now (`pin.sh --check`) | Any other branch, such as `dev`; an uncommitted file; `main` having moved (bring the branch up to date, which starts a fresh run); a commit that already has a version (add a new commit, such as an empty one); a message without a type; or a `calendar-notes-gitops` folder with uncommitted changes |
-| 0. Pipeline checks | `npm run format:check:pipeline` | A badly formatted `pipeline.sh` |
+| 0. Pipeline checks | `npm run check:shell` | A ShellCheck finding or a badly laid out shell script, or ShellCheck or shfmt missing |
 | 1. Quick checks | `format:check`, `typecheck`, `lint`, `audit`, `test:scripts` | A badly formatted file, a type error, a lint error, a high or critical security finding, or a failing script test |
 | 2. Unit tests | `npm test` | A failing test. Coverage is shown but never stops the run |
 | 3. Build | Builds the web image and the test image, pushes both with the next version, tags the commit, and hands the version to `calendar-notes-gitops`, whose run scans both images (see [Test version](#test-version)) | A failing build, a failing push, a version the registry already has, or a failed `calendar-notes-gitops` run |
 | Move main | Commits the version's changelog section (see [Changelog](#changelog)), fast-forwards `main` to it, and deletes the test branch | `main` can't be fast-forwarded |
 
-Stage 3 needs Docker, a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
+Stage 0 needs ShellCheck and shfmt on the PATH, or named in `SHELLCHECK` and `SHFMT`; a run started by a hook takes them from `git config pipeline.shellcheck <tools-dir>/shellcheck` and `git config pipeline.shfmt <tools-dir>/shfmt` when they are not set. Stage 3 needs Docker, a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ### Script tests
 `npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in `scripts/tests/fakes/` in place of `npm`, `docker`, `curl` and gitops's `pin.sh`, so it needs no Docker, registry or cluster. The tests are in `scripts/tests/pipeline-run.bats`, and their conventions in [TESTS.md](TESTS.md). Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
