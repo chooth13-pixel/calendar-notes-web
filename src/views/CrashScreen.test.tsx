@@ -4,7 +4,6 @@ import { CrashBoundary, CrashScreen } from './CrashScreen';
 
 const brokenPart = new Error('Broken part');
 
-// Stands in for any part of the page that breaks while drawing.
 const Broken = (): never => {
   throw brokenPart;
 };

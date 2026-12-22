@@ -29,10 +29,6 @@ const MonthPage = () => {
   return <MonthView date={date} />;
 };
 
-/**
- * The whole app: the day, week and month pages inside the shared frame, with the event store, data loading, notices and crash screen around them. A bare `/`, `/week` or `/month` goes to today.
- * @example <BrowserRouter><App store={await openEventStore()} /></BrowserRouter>
- */
 export default function App({ store }: { store: EventStore }) {
   return (
     <CrashBoundary>

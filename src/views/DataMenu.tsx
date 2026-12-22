@@ -11,12 +11,6 @@ import { useNotice } from './NoticeBanner';
 const button =
   'rounded border border-orange-300 bg-white px-3 py-1 text-orange-900 hover:bg-orange-50';
 
-/**
- * The toolbar's Data menu: Export saves every stored event to a file, and Import replaces them with a file's events once the user confirms.
- * @param props - The menu's options.
- * @param props.download - Saves the export file; tests give their own.
- * @example <DataMenu />
- */
 export const DataMenu = ({
   download = downloadFile,
 }: {

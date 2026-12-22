@@ -6,10 +6,6 @@ import { EventForm } from './EventForm';
 import type { CalendarEvent } from '../data/event-store';
 import { today } from '../dates/today';
 
-/**
- * The week page: seven day columns, Monday to Sunday, of event cards, holidays first. Clicking a card edits its event, and clicking a column's empty space adds one on that day.
- * @example <WeekView date="2026-12-09" />
- */
 export const WeekView = ({ date }: { date: string }) => {
   const { data: weekEvents = {} } = useWeekEventsFor(date);
   const [formData, setFormData] = useState<{

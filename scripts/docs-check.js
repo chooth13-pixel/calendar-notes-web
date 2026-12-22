@@ -1,9 +1,3 @@
-// Code reference check.
-//
-// Builds the code reference into a temporary folder with TypeDoc, then compares it with the committed reference/ folder. It fails when TypeDoc warns, such as about an export with no doc comment, or when any page differs, is missing or is left over, naming each one and the command that rebuilds the reference.
-//
-// Run it with "npm run docs:check".
-
 /* eslint-disable security/detect-non-literal-fs-filename -- Reason: every path is the repo's own reference/ folder or a temporary folder this script makes. */
 
 import { execFileSync } from 'node:child_process';
@@ -25,10 +19,6 @@ const listFiles = (folder) =>
         .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
     : [];
 
-/**
- * Lists the pages that differ between the committed reference and a fresh build, each with what is wrong with the committed copy, sorted by path.
- * @example changedPages('reference', '/tmp/fresh') // [{ path: 'README.md', change: 'differs' }]
- */
 export function changedPages(committed, fresh) {
   const committedFiles = new Set(listFiles(committed));
   const freshFiles = new Set(listFiles(fresh));

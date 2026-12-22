@@ -15,7 +15,7 @@ export interface CalendarEvent {
   date: string;
   isHoliday: boolean;
   notes?: string;
-  /** A color value from {@link views/EventForm!EVENT_COLORS}. */
+  /** A color value from `EVENT_COLORS` in `views/EventForm.tsx`. */
   color?: string;
   /** An ISO 8601 timestamp in UTC. */
   createdAt: string;

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# A mock of docker in the script tests. It records the call and passes.
-# "image inspect" answers with a made-up image ID.
 echo "docker $*" >> "$FAKE_LOG"
 [ "$1 $2" = "image inspect" ] || exit 0
 echo "sha256:image1"

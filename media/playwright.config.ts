@@ -1,6 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Reason: the caller passes in the address of a built web app, as the dev server would show its seed panel in the pictures.
 const baseURL = process.env.BASE_URL;
 if (!baseURL) {
   throw new Error(

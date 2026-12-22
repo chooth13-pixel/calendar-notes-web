@@ -4,10 +4,6 @@ import { useId } from 'react';
 const article = (event: CalendarEvent, mini: boolean): string =>
   `group relative rounded border border-gray-200 border-l-gray-400 ${mini ? 'flex items-baseline gap-1 border-l-4 px-1 text-sm' : 'border-l-8 p-2'} ${event.isHoliday ? 'bg-amber-50' : 'bg-white'} hover:bg-amber-100`;
 
-/**
- * Shows an event as a card with its color strip; mini is the one-line version for a month cell, with a long title cut short. Clicking anywhere on the card calls `onEdit`.
- * @example <EventCard event={event} onEdit={() => edit(event)} mini />
- */
 export const EventCard = ({
   event,
   onEdit,

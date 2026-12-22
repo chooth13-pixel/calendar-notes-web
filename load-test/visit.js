@@ -1,9 +1,7 @@
-// k6 load test of the web server: each virtual visitor loads the page, then the script and styles it names, as a browser would on a first visit.
 // Use it as: docker run --rm -i -e BASE_URL=<address> grafana/k6:2.4.0 run - < load-test/visit.js
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
-// Reason: the caller passes in the address of the web app under test, so the test never picks a stack on its own.
 const baseUrl = __ENV.BASE_URL;
 if (!baseUrl) {
   throw new Error(
@@ -33,7 +31,6 @@ export const options = {
 // Reason: browsers ask for compressed files, and nginx sends them compressed, so the test asks the same way.
 const params = { headers: { 'Accept-Encoding': 'gzip' } };
 
-// Reason: built file names change with every build, so they are read from the page rather than written here.
 const assetPaths = (page) =>
   [...page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(
     (match) => match[1],
@@ -57,6 +54,5 @@ export default function visit() {
       responses.every((response) => response.status === 200),
   });
 
-  // Reason: a real visitor reads the page before the next visit, so each virtual visitor pauses too, and 50 visitors stay 50 people rather than 50 tight loops.
   sleep(1);
 }

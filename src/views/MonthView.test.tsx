@@ -15,13 +15,11 @@ import { EventStoreContext } from '../hooks/event-store-context';
 import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { MonthView } from './MonthView';
 
-// Shows the router's current address, so a test can see where a link led while the month view stays on screen.
 const ShownAddress = () => (
   <output aria-label="Address">{useLocation().pathname}</output>
 );
 
 function showMonth(store: EventStore, date: string): void {
-  // Reason: a fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -42,7 +40,6 @@ const address = () => screen.getByRole('status', { name: 'Address' });
 
 describe('MonthView', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
     // Reason: only the clock is faked, so TanStack Query's own timers still run; noon keeps the day the same in any zone.
     vi.useFakeTimers({

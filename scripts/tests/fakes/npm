@@ -1,3 +1,2 @@
 #!/usr/bin/env bash
-# A mock of npm in the script tests. It records the call and passes.
 echo "npm $*" >> "$FAKE_LOG"

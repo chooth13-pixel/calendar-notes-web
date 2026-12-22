@@ -1,6 +1,6 @@
 {
   "$schema": "https://typedoc-plugin-markdown.org/schema.json",
-  "entryPoints": ["src"],
+  "entryPoints": ["src/data", "src/dates", "src/hooks"],
   "entryPointStrategy": "expand",
   "exclude": [
     "**/*.test.ts",

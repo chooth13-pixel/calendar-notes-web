@@ -2,11 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
-// The rule sets that together make up WCAG 2.2 level AA, as axe tags them.
 const wcag22aa = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-// Scans the page as it is now and lists each problem as its rule and the elements it found, so a failing test names both.
-// Use it as: expect(await accessibilityProblems(page)).toEqual([])
 async function accessibilityProblems(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(wcag22aa)
@@ -20,7 +17,6 @@ async function accessibilityProblems(page: Page): Promise<string[]> {
 const wednesday = (page: Page) =>
   page.getByRole('region', { name: 'Wed 9 Dec' });
 
-// Reason: a holiday with a color shows every part an event card can show, so the scans see them all.
 async function addHoliday(page: Page, title: string): Promise<void> {
   await wednesday(page).click();
   const form = page.getByRole('dialog');

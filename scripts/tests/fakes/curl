@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# A mock of curl in the script tests, which plays the image registry. It records the call.
-# What a call gets:
-# - a call that asks for the answer code ("%{http_code}") gets FAKE_REGISTRY_ANSWER, 404 (not there) by default
-# - a header request (-I) for a version's manifest gets that manifest's fingerprint header, FAKE_REGISTRY_FINGERPRINT, sha256:feed by default; an empty FAKE_REGISTRY_FINGERPRINT sends no such header
-# - any other call gets the registry's version list, FAKE_REGISTRY_TAGS, empty by default
 echo "curl $*" >> "$FAKE_LOG"
 readonly empty_list='{"name":"calendar-notes-web","tags":[]}'
 [[ "$*" == *"%{http_code}"* ]] && printf '%s' "${FAKE_REGISTRY_ANSWER:-404}" && exit 0

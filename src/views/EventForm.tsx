@@ -5,9 +5,6 @@ import { useAddEvent } from '../hooks/use-add-event';
 import { useDeleteEvent } from '../hooks/use-delete-event';
 import { useUpdateEvent } from '../hooks/use-update-event';
 
-/**
- * The colors offered in the event form, by name and CSS value.
- */
 export const EVENT_COLORS = [
   { name: 'Red', value: '#dc2626' },
   { name: 'Orange', value: '#ea580c' },
@@ -33,10 +30,6 @@ const colorChoicesFor = (event?: CalendarEvent) =>
     ? [...EVENT_COLORS, { name: 'Current color', value: event.color }]
     : EVENT_COLORS;
 
-/**
- * The pop-up for adding an event on `date`, or, given `event`, for editing or deleting that event. It calls `onClose` once it closes, saved or not.
- * @example <EventForm date="2026-12-09" onClose={() => setFormData(null)} />
- */
 export const EventForm = ({
   date,
   event,

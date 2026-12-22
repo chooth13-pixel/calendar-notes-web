@@ -16,7 +16,6 @@ import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { WeekView } from './WeekView';
 
 function showWeek(store: EventStore, date: string): void {
-  // Reason: a fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -33,7 +32,6 @@ const column = (name: string) => screen.getByRole('region', { name });
 
 describe('WeekView', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
     // Reason: only the clock is faked, so TanStack Query's own timers still run; noon keeps the day the same in any zone.
     vi.useFakeTimers({

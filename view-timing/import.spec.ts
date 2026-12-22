@@ -4,7 +4,6 @@ import { type ExportFile } from '../src/data/export-file';
 import packageJson from '../package.json' with { type: 'json' };
 import { busyEvents, seedStore } from './seed';
 
-// Times how long importing a big export file takes, with storage already holding as many events as the file so the import replaces them all, on a processor slowed as Lighthouse slows it for a phone. It prints the middle result next to the mark, and never fails on a slow number, because it measures rather than gates.
 // Use it as: BASE_URL=<address> npm run time:views -- import.spec.ts
 
 // Reason: the app reads its schema version from package.json with a plain import, which Playwright's loader refuses, so the file's version is worked out here the same way.
@@ -18,7 +17,6 @@ const markMs = 1000;
 type TimingWindow = { importText: string; startedAt: number };
 type ImportRun = { check: number; swap: number; total: number };
 
-// Reason: the app asks before it replaces the stored events, so the import is timed in two parts that leave out the time a person takes to answer: until the question shows, and from the tap on Replace until the imported events show.
 const elapsedUntil = async (page: Page, shown: 'question' | 'imported') => {
   const elapsed = await page.waitForFunction(
     (shown) => {
@@ -37,8 +35,6 @@ const elapsedUntil = async (page: Page, shown: 'question' | 'imported') => {
   return Number(await elapsed.jsonValue());
 };
 
-// Hands the file to the app's own file input inside the page.
-// Reason: the timing then starts as the app receives the file, rather than including Playwright sending it over.
 const chooseFile = (page: Page) =>
   page.evaluate(() => {
     const timing = window as unknown as TimingWindow;
@@ -66,8 +62,6 @@ const tapReplace = (page: Page) =>
     replace?.click();
   });
 
-// Stores the busy events again, then times one import of the file.
-// Reason: every run then replaces the same number of events.
 async function importOnce(
   page: Page,
   today: string,

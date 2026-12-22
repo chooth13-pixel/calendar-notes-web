@@ -1,13 +1,9 @@
-// ESLint rule: each test body has `// Arrange`, `// Act` and `// Assert` comments, in that order, as TESTS.md asks. A comment counts when it starts with the word, so `// Arrange: the shared setup arranges everything` counts too.
-// Use it as: plugins: { local: { rules: { 'aaa-comments': aaaComments } } }, rules: { 'local/aaa-comments': 'error' }
-
 const SECTIONS = ['Arrange', 'Act', 'Assert'];
 const TEST_NAMES = new Set(['it', 'test']);
 
 const isTestName = (node) =>
   node.type === 'Identifier' && TEST_NAMES.has(node.name);
 
-// Matches `it(...)` and `test(...)`, and the second call of `it.each(...)(...)` and `test.each(...)(...)`.
 const isTestCall = ({ callee }) =>
   isTestName(callee) ||
   (callee.type === 'CallExpression' &&

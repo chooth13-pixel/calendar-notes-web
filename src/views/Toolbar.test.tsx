@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toolbar, type View } from './Toolbar';
 
-// The toolbar's links read the current address, so it opens inside a test router at the view's own address.
 function showToolbar(view: View, date: string): void {
   render(
     <MemoryRouter initialEntries={[`/${view}/${date}`]}>

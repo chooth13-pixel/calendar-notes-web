@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { upgradeEvent } from './schema-upgrades';
 
-// Steps at majors 2 and 4, added out of order, with no step for major 3; the major-4 step builds on the major-2 field, so the order they run in shows.
 const steps = new Map<number, (event: object) => object>([
   [
     4,

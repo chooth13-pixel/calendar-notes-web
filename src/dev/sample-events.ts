@@ -14,10 +14,6 @@ const monthEvents: Omit<NewEvent, 'date'>[] = [
   { title: 'Parents visit', color: 'blue' },
 ];
 
-/**
- * Returns sample events for trying out the views: a busy week holding the given day, with a long title and two holidays, and two or three events in each other week of its month grid.
- * @example sampleEvents(new Date())
- */
 export function sampleEvents(today: Date): NewEvent[] {
   const monday = parseISO(mondayOf(dateToString(today)));
   const events: Omit<NewEvent, 'date'>[] = [

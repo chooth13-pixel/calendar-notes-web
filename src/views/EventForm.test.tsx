@@ -20,7 +20,6 @@ function showForm(
   onClose: () => void,
   event?: CalendarEvent,
 ): void {
-  // Reason: a fresh client per test, so no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -37,7 +36,6 @@ const form = () => screen.getByRole('dialog');
 
 describe('EventForm', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 

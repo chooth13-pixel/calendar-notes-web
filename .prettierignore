@@ -1,12 +1,10 @@
 *.md
 
-# Generated files.
 dist/
 coverage/
 test-results/
 playwright-report/
 package-lock.json
 
-# Reason: bats and its helpers are pinned copies of other repos.
 scripts/tests/bats/
 scripts/tests/test_helper/

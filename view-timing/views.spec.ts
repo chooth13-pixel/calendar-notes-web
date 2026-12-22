@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { format, isWeekend, previousFriday } from 'date-fns';
 import { busyEvents, eventCount, seedStore } from './seed';
 
-// Times how fast each view draws its cards with a busy two years of events stored, on a processor slowed as Lighthouse slows it for a phone. It prints the middle result of each timing next to the mark, and never fails on a slow number, because it measures rather than gates.
 // Use it as: BASE_URL=<address> npm run time:views
 
 const slowdown = 4;
@@ -12,7 +11,6 @@ const markMs = 200;
 type View = 'day' | 'week' | 'month';
 const tabLabel = (view: View) => view[0].toUpperCase() + view.slice(1);
 
-// Waits until the view's cards show, which happens once the events have been read.
 // Reason: each view's toolbar has its own "Previous <view>" link, so the link says which view is showing.
 const waitForCards = (page: Page, view: View, since: string) =>
   page.waitForFunction(
@@ -40,8 +38,6 @@ async function firstLoad(page: Page, day: string) {
   return Number(await elapsed.jsonValue());
 }
 
-// Opens another view fresh, then taps the target view's tab.
-// Reason: nothing of the target view is then cached.
 async function switchTo(page: Page, day: string, view: View) {
   const from: View = view === 'day' ? 'week' : 'day';
   await page.goto(`/${from}/${day}`);

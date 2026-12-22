@@ -1,10 +1,4 @@
 #!/usr/bin/env bats
-# Behavioral tests for pipeline.sh: each test runs the whole script in a throwaway web repo, with a throwaway gitops repo next to it and mock tools for npm, docker, curl and git-cliff, and a mock pin.sh in the gitops folder. They check:
-# - the shell checks and secret scan a run starts with
-# - a release on a test branch, with the web image and its test image
-# - the branch check's refusals
-# - how main moves and stays
-# The layout follows TESTS.md.
 
 load helpers
 
@@ -22,8 +16,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the shell checks run, with ShellCheck and shfmt, and the secret scan runs, with gitleaks" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
 
@@ -44,8 +38,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the test image is built from e2e.Dockerfile" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
 
@@ -66,8 +60,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the image is pushed as 0.2.1 and the test image is pushed as 0.2.1" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
 
@@ -89,8 +83,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the commit is tagged v0.2.1" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
 
@@ -110,8 +104,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the v0.2.1 tag is annotated and its message is \"Version 0.2.1\" and it has a tagger and a date" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
 
@@ -139,8 +133,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline releases 0.2.1 and the registry gives sha256:abc for the image and the test image, then it calls gitops's pin.sh with web, 0.2.1 and sha256:abc, in the pin and in the image line and pin.sh gets the test image line with sha256:abc" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   stub_registry_fingerprint sha256:abc
@@ -163,8 +157,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and the registry gives no fingerprint, then it fails and pin.sh is not called" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   stub_registry_fingerprint ""
@@ -186,8 +180,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs, then the local image localhost:5001/calendar-notes-web:0.2.1 is removed" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
 
@@ -209,8 +203,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline passed, then main moves forward to the changelog commit after the tested commit and the test branch is deleted and the folder is on main" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   local tested
@@ -236,8 +230,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch and the gitops folder can't take a test version, when the pipeline runs, then it is refused before any check or build runs and main stays where it was" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   export FAKE_PIN_CHECK_RESULT=1
   local before
   before=$(git -C "$WEB" rev-parse main)
@@ -261,8 +255,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and pin.sh fails, then main stays where it was and the test branch is kept" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   export FAKE_PIN_RESULT=1
@@ -287,8 +281,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's run on the test version fails, then it fails, saying gitops's run failed and main stays where it was and the test branch is kept" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   export FAKE_PIN_RESULT=3
@@ -314,8 +308,8 @@ setup() {
 @test "given a new commit after v0.2.0 on a test branch, when the pipeline runs and gitops's run on the test version fails, then the v0.2.1 tag is removed" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
-  set_branch test/change
+  tag_and_add_commit 0.2.0
+  new_branch_with_change test/change
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   export FAKE_PIN_RESULT=3
@@ -337,7 +331,7 @@ setup() {
 # THEN it is refused before any check runs
 @test "given a commit on dev, when the pipeline runs, then it is refused before any check runs" {
   # Arrange
-  set_branch dev
+  new_branch_with_change dev
 
   # Act
   run "$WEB/scripts/pipeline.sh"
@@ -353,7 +347,7 @@ setup() {
 # THEN it is refused, naming the file
 @test "given a test branch with a file that is not committed, when the pipeline runs, then it is refused, naming the file" {
   # Arrange
-  set_branch test/change
+  new_branch_with_change test/change
   add_uncommitted_file
 
   # Act
@@ -370,7 +364,7 @@ setup() {
 # AND main stays where it was
 @test "given a test branch that main has moved past, when the pipeline runs, then it is refused and main stays where it was" {
   # Arrange
-  set_branch test/change
+  new_branch_with_change test/change
   move_main_past_branch
   local before
   before=$(git -C "$WEB" rev-parse main)
@@ -389,7 +383,7 @@ setup() {
 # THEN it is refused before any check runs
 @test "given a test branch whose commit already has version 0.2.1, when the pipeline runs, then it is refused before any check runs" {
   # Arrange
-  set_branch test/change
+  new_branch_with_change test/change
   tag_current_commit 0.2.1
 
   # Act

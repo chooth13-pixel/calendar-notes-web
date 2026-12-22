@@ -10,7 +10,6 @@ import { EventStoreContext } from './event-store-context';
 import { useMonthEventsFor } from './use-month-events';
 
 function loadMonth(store: EventStore, date: string) {
-  // Reason: a fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -29,7 +28,6 @@ const titles = (events: { title: string }[] | undefined) =>
 
 describe('useMonthEventsFor', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 

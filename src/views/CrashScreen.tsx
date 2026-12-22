@@ -10,12 +10,6 @@ const viewInAddress = () => {
   return views.includes(first) ? first : 'day';
 };
 
-/**
- * The message shown in place of a screen that broke while drawing, with a way to try again and a way to today. React logs the error to the console.
- * @example <ErrorBoundary fallbackRender={() => <CrashScreen />}>...</ErrorBoundary> // or through CrashBoundary
- * @param props - The screen's options.
- * @param props.reload - Reloads the page; tests give their own.
- */
 export const CrashScreen = ({
   reload = () => window.location.reload(),
 }: {
@@ -43,10 +37,6 @@ export const CrashScreen = ({
   </div>
 );
 
-/**
- * Shows `CrashScreen` in place of its children when they throw while drawing, and tries them again when `resetKey` changes, such as on a new address.
- * @example <CrashBoundary resetKey={pathname}><Outlet /></CrashBoundary>
- */
 export const CrashBoundary = ({
   resetKey,
   children,

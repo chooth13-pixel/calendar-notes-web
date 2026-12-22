@@ -19,7 +19,6 @@ const savedEvent = {
 
 const currentMajor = Number(SCHEMA_VERSION.split('.')[0]);
 
-// Written straight into the database at a given IndexedDB version, without the store's own code.
 async function saveAtVersion(version: number, events: object[]): Promise<void> {
   const db = await openDB('calendar-notes', version, {
     upgrade: (db) => {
@@ -32,7 +31,6 @@ async function saveAtVersion(version: number, events: object[]): Promise<void> {
   db.close();
 }
 
-// Reads the database's IndexedDB version and events without the store's own code.
 async function storedDatabase(): Promise<{
   version: number;
   events: unknown[];
@@ -51,7 +49,6 @@ function moveToZone(zone: string): void {
 
 describe('IndexedDbEventStore', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 
@@ -143,7 +140,6 @@ describe('IndexedDbEventStore', () => {
 
       // Act
       moveToZone(to);
-      // Reason: a fresh store, as if the app was reopened after the trip.
       const awayStore = await IndexedDbEventStore.open();
       const byId = await awayStore.get(saved.id);
 

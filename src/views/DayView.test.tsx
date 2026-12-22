@@ -16,7 +16,6 @@ import { IndexedDbEventStore } from '../data/indexeddb-event-store';
 import { DayView } from './DayView';
 
 function showDay(store: EventStore, date: string): void {
-  // Reason: a fresh client per test, with no retries, so a failed read shows at once and no cache carries over.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -31,7 +30,6 @@ function showDay(store: EventStore, date: string): void {
 
 describe('DayView', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 

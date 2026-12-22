@@ -9,7 +9,6 @@ function moveToZone(zone: string): void {
   expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
 }
 
-// The furthest zones east and west of UTC, plus two with clock changes on different Sundays (London 25 October, New York 1 November 2026).
 describe.each([
   'Pacific/Kiritimati',
   'Europe/London',

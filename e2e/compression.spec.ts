@@ -1,7 +1,5 @@
 import { expect, type Page, type Response, test } from '@playwright/test';
 
-// openAppFiles: opens the app and gives back the responses for its script and its styles.
-// Use it as: const [script, styles] = await openAppFiles(page);
 async function openAppFiles(page: Page): Promise<Response[]> {
   const script = page.waitForResponse(
     (response) => response.request().resourceType() === 'script',

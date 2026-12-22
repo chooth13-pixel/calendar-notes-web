@@ -8,7 +8,6 @@ import { SeedPanel } from './SeedPanel';
 
 describe('SeedPanel', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
   });
 

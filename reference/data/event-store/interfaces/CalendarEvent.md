@@ -14,7 +14,7 @@ An event as it is stored: a title on a calendar day, with optional notes and col
 
 > `optional` **color?**: `string`
 
-A color value from [views/EventForm!EVENT\_COLORS](../../../views/EventForm/variables/EVENT_COLORS.md).
+A color value from `EVENT_COLORS` in `views/EventForm.tsx`.
 
 ***
 

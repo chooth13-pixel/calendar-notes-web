@@ -56,7 +56,7 @@ npm install
 npm run dev
 ```
 
-The script tests use bats, kept as git submodules in `scripts/tests/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`.
+The script tests use bats, kept as git submodules in `scripts/tests/`. Clone with `git clone --recurse-submodules <url>`, or fetch them in an existing copy with `git submodule update --init`. Without them, `npm run test:scripts` skips the tests with a warning and passes, but in the pipeline it fails.
 
 Developing needs only this repo: the dev server, `npm run check` and `npm run test:scripts` run with Node alone. `npm run check` also lints the shell scripts with [ShellCheck](https://github.com/koalaman/shellcheck#installing) 0.12 and checks their layout with [shfmt](https://github.com/mvdan/sh#shfmt) 3.15 when both are installed, and skips that with a warning when they aren't; the pipeline needs both. It also scans every commit for keys, tokens and passwords with [gitleaks](https://github.com/gitleaks/gitleaks#installing) 8.30 when it is installed, and skips that with a warning when it isn't; the pipeline needs it. Releasing a version needs the rest of the setup: the pipeline hands each version to `calendar-notes-gitops`, which tests it in a throwaway test stack in the cluster that `calendar-notes-infra` builds, behind the https proxy that `calendar-notes-platform` installs, with Docker, the local image registry and the certificate in place (see [Pipeline](#pipeline)).
 
@@ -65,14 +65,14 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 | Folder | What it holds | Reference |
 |---|---|---|
 | `src/data/` | The event store, its schema upgrades, persistent storage, and export and import files | [data](reference/README.md#modules) |
-| `src/views/` | The views and the parts around them: toolbar, event form, data menu, notice banner, crash screen | [views](reference/README.md#modules) |
+| `src/views/` | The views and the parts around them: toolbar, event form, data menu, notice banner, crash screen | |
 | `src/hooks/` | React hooks that load and save events through TanStack Query | [hooks](reference/README.md#modules) |
 | `src/dates/` | Calendar-day helpers: today, weeks, months, labels and moving by a day, week or month | [dates](reference/README.md#modules) |
-| `src/dev/` | The dev server's seed panel and sample events | [dev](reference/README.md#modules) |
-| `src/**/*.test.ts(x)`, `src/test-setup.ts` | The other unit tests, next to the code they test, and the setup run before them, which gives jsdom the `<dialog>` behaviour it lacks: opening, closing with a `close` event, and Escape cancelling | [TESTS.md](TESTS.md) |
+| `src/dev/` | The dev server's seed panel and sample events | |
+| `src/**/*.test.ts(x)`, `src/test-setup.ts` | The other unit tests, next to the code they test, and the setup run before them | [TESTS.md](TESTS.md) |
 | `e2e/` | End-to-end tests, packed into the test image. Each spec imports `test` and `expect` straight from `@playwright/test` | [TESTS.md](TESTS.md) |
-| `scripts/` | `pipeline.sh`; the test runner, `script-tests.sh`; the shell, secret, docs and commit message checks; the audit check `audit-check.ts`, the scan review `scan-review.ts` and the exceptions generator `exceptions.ts`, with the npm audit steps they share in `lib/npm-audit.ts`; and the lint rule `eslint/aaa-comments.js`, which checks the tests' arrange, act, assert comments | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
-| `scripts/tests/` | The script tests (`*.bats`), their shared setup (`helpers.bash`), the mock tools (`fakes/`), the unit tests of the audit check, the scan review, the exceptions generator and their shared npm audit steps (`*.test.ts`), and bats with its helpers as pinned git submodules (`bats/` and `test_helper/`) | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
+| `scripts/` | The pipeline, its checks, the library scan scripts and a lint rule | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
+| `scripts/tests/` | The tests of the scripts, with their mock tools and pinned copies of bats | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `security/` | The scan review's decisions file | [Scan review](#scan-review) |
 | `media/` | The scripts that make this README's pictures, and the ffmpeg image recipe for its GIF | |
 | `load-test/`, `view-timing/` | Load and timing checks, run by hand. The k6 load test is a load plan with pass rules, not a test of behaviour, so the test conventions don't apply to it | [Load test](#load-test) |
@@ -105,56 +105,23 @@ The end-to-end suite has 28 tests in 9 files, run in the test stack by every `ca
 | `npm run scan-review` | Updates the scan review's decisions file, `security/exceptions.yaml` (see [Scan review](#scan-review)) |
 | `npm run exceptions` | Writes the allow list, `audit-allow.json`, from the decisions file; with `-- --check`, fails when they don't match (see [Scan review](#scan-review)) |
 | `npm test` | Unit tests with Vitest, with a coverage report, including the tests of the scripts in `scripts/` |
-| `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see [Script tests](#script-tests)). Without the bats submodules, it skips them with a warning and passes, but in the pipeline it fails |
+| `npm run test:scripts` | Tests of `pipeline.sh` with [bats](https://github.com/bats-core/bats-core) (see [Script tests](#script-tests)) |
 | `npm run test:e2e` | End-to-end tests with Playwright, in desktop Chromium, against a running web app given in `BASE_URL`. Install Chromium once with `npx playwright install chromium`. It never starts a server |
 | `npm run media` | Makes this README's pictures (see [README pictures](#readme-pictures)) |
 | `npm run media:gif` | Turns the recording into the README's GIF (see [README pictures](#readme-pictures)) |
 | `npm run time:views` | Times the views and importing with many events stored (see [View timing](#view-timing)) |
 | `npm run build` | Builds the app into `dist/` |
-| `npm run check:shell` | Lints the shell scripts with ShellCheck and checks their layout with shfmt, and changes nothing (`scripts/shell-checks.sh`). Without either tool, it skips with a warning and passes, but in the pipeline it fails |
+| `npm run check:shell` | Lints the shell scripts with ShellCheck and checks their layout with shfmt, and changes nothing (`scripts/shell-checks.sh`) |
 | `npm run format:shell` | Fixes the layout of the shell scripts in place with shfmt |
-| `npm run check:secrets` | Scans every commit for keys, tokens and passwords with gitleaks (`scripts/secret-scan.sh`). Without gitleaks, it skips with a warning and passes, but in the pipeline it fails |
+| `npm run check:secrets` | Scans every commit for keys, tokens and passwords with gitleaks (`scripts/secret-scan.sh`) |
 
 `package.json` has an `overrides` entry that makes every tool use `minimatch` 11, the version with a security fix, and gives `workbox-build` `glob` 15 to match. TypeDoc keeps `minimatch` 10 of its own, as it fails with 11; its two moderate findings don't block. Remove each part once the tools ask for version 11 themselves, and check with `npm audit` that it stays clean.
 
 ### Allow list
-A high or critical advisory with no fixed version yet can go on the allow list, `audit-allow.json`, once its risk to this repo has been reviewed, so it doesn't stop every run. `scripts/audit-check.ts` reads it, and `npm run exceptions` writes it from the scan review's decisions file (see [Scan review](#scan-review)), so it isn't edited by hand. Each entry has:
-
-| Field | What it holds |
-|---|---|
-| `id` | The advisory ID, such as `GHSA-xxxx-xxxx-xxxx` |
-| `reason` | Why the risk is accepted for now |
-| `until` | The last day the skip counts, as `YYYY-MM-DD`. After it, the advisory stops the run again until it is reviewed |
-
-Once the fixed version is in, the next scan review drops the entry.
+A high or critical advisory with no fixed version yet can go on the allow list, `audit-allow.json`, once its risk to this repo has been reviewed, so it doesn't stop every run until the entry's end date. `npm run exceptions` writes the list from the scan review's decisions file (see [Scan review](#scan-review)), so it isn't edited by hand, and once the fixed version is in, the next scan review drops the entry.
 
 ### Scan review
-A scan review decides on every high and critical finding again, at least before the first allow list entry's end date:
-```sh
-npm run scan-review
-```
-It runs `npm audit`, which never reads the allow list, so nothing is hidden, and updates the decisions file, `security/exceptions.yaml`, which is committed. It holds one entry per finding, grouped by library, with:
-
-- its title
-- installed versions
-- where they are installed
-- the severity
-- the fix npm audit offers
-
-A new finding comes in as `undecided`; a decided one keeps its decision until its versions change, when it is `undecided` again with its reason kept; a finding that is gone is dropped. Its head comment explains each field and action.
-
-The run prints what it added, reopened and dropped, and how many entries are kept and still undecided. For each undecided entry, fill in its:
-
-- impact
-- risk
-- action
-- reason
-
-Then write the allow list from the decisions file, and commit both:
-```sh
-npm run exceptions
-```
-Only `accept` writes an exception, an allow list entry; the others, `not-affected` included, leave the finding to stop the run, as npm audit has no "not affected" file. The pipeline's quick checks and `npm run check` run `npm run exceptions -- --check`, which fails, naming how to fix it, when the allow list doesn't match the decisions file. Each script's header says the rest.
+A scan review, `npm run scan-review`, decides again on every high and critical finding, at least before the first allow list entry's end date. It updates the decisions file, `security/exceptions.yaml`, whose head comment explains each field and action: fill in each `undecided` entry, run `npm run exceptions`, and commit both files. Only `accept` writes an allow list entry, and the pipeline's quick checks and `npm run check` fail when the allow list doesn't match the decisions file.
 
 ### Troubleshooting: Pipeline failure due to a scan finding
 A run that stops at "Security scan of the libraries" names each advisory with its library. If a fixed version exists, update to it. Otherwise, accept the advisory with a decision in `security/exceptions.yaml`, not by editing `audit-allow.json`, which the quick checks refuse:
@@ -163,34 +130,12 @@ A run that stops at "Security scan of the libraries" names each advisory with it
 3. Run `npm run exceptions`, then commit the decisions file and the allow list.
 
 ## Data layer
-The app keeps its events in the browser, in IndexedDB, through the [idb](https://github.com/jakearchibald/idb) library. The rest of the app sees only `EventStore`, an interface in `src/data/event-store.ts` with seven methods:
-
-- `add`
-- `get`
-- `list`
-- `update`
-- `delete`
-- `clear`
-- `replaceAll`
-
-It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place. `openEventStore()` in `open-event-store.ts` is the one place that picks the store. Each file's details are in the [code reference](reference/README.md#modules).
-
-Two methods have a catch worth knowing:
-
-- `update(id, changes)` merges in only the given fields, in one transaction, so another tab can't change the event in between. For an id with no event, it fails with `Event not found`.
-- `delete(id)` succeeds even when no event has that id.
+The app keeps its events in the browser, in IndexedDB, through the [idb](https://github.com/jakearchibald/idb) library. The rest of the app sees only `EventStore`, an interface in `src/data/event-store.ts`. It knows nothing of IndexedDB or React, so another store, such as one that talks to a server, can take its place. `openEventStore()` in `open-event-store.ts` is the one place that picks the store. Each file's details are in the [code reference](reference/README.md#modules).
 
 An event's `date` is a calendar day as text, such as `2026-11-03`, never a moment in time, so it stays the same day in every time zone. Its `id` comes from `crypto.randomUUID()`, which browsers offer only on https or `localhost` pages.
 
 ### Schema version
 An event's schema is its set of fields. `SCHEMA_VERSION` is the app's major.minor version, read from `package.json` at build time, and the IndexedDB database's own version is its major number. A minor change only adds optional fields, so an older app of the same major still opens the data and keeps fields it doesn't know: a rollback within one major is safe. A major change can't be opened by an older app, as the browser refuses a lower database version.
-
-A schema change takes these steps:
-
-1. **A compatible change (minor):** add the new field to `CalendarEvent` as optional, where "missing" means what an older app already does. Bump the minor number in `package.json`.
-2. **A breaking change (major):** a renamed or removed field, a field that changes meaning, or a new index. Bump the major number in `package.json`, and add a step to `SCHEMA_STEPS` in `schema-upgrades.ts` keyed by the new major, if stored events need changing.
-3. Add a test that saves events as the version before left them, then opens the store.
-4. Update the shared event schema in `calendar-notes` (`explanation/design/schemas/event.md`).
 
 If an upgrade step fails, the whole upgrade is cancelled and the database keeps its old version and events.
 
@@ -221,18 +166,11 @@ A date in the address that isn't a real day, such as `/day/2026-11-31`, goes to 
 
 Every view, the event form and the data menu are scanned with [axe](https://github.com/dequelabs/axe-core) against WCAG 2.2 AA on each end-to-end run, and a keyboard-only test adds and opens an event without a mouse (`e2e/accessibility.spec.ts`).
 
-Two things to know when changing a view:
-
-- Show a date with date-fns: `parseISO` reads `YYYY-MM-DD` as a local date, and `format` gives the same text in every browser. `new Date('YYYY-MM-DD')` reads it as UTC, and `Intl.DateTimeFormat` output differs between browsers and Node.
-- Set an event's color with an inline style, not a class name: Tailwind keeps only class names it finds written out in full.
-
 ## Offline opening
 A service worker, built by [vite-plugin-pwa](https://vite-pwa-org.netlify.app), keeps the page, its script and its styles in the browser, so the app opens even when the web server doesn't answer, with its events from browser storage as always. A new version downloads in the background and waits until **Reload** is tapped in the notice, so an edit in progress is never lost. Browsers allow a service worker only on https or `localhost`, and only a real build makes one, not `npm run dev`. The `offline` end-to-end test checks it.
 
 ## Code reference
-The code reference in [`reference/`](reference/README.md) lists every export in `src/`, except tests, with what it does and how to call it. [TypeDoc](https://typedoc.org) builds it from the doc comments above each export, with settings in `typedoc.json`.
-
-Each export gets a doc comment for callers: what it does, with `@example` for how to call it. A comment that gives a reason the code can't show starts with "Reason: ". After changing an export or its comment, run `npm run docs` and commit `reference/` with the change; `npm run docs:check` fails when it's out of date.
+The code reference in [`reference/`](reference/README.md) lists every export in `src/data`, `src/dates` and `src/hooks`, except tests, with what it does and how to call it. [TypeDoc](https://typedoc.org) builds it from the doc comments above each export, with settings in `typedoc.json`.
 
 ## Pipeline
 A plain local script in this repo, `pipeline.sh`. It runs only on a test branch, and the git hooks start it there (see [Starting on a test branch](#starting-on-a-test-branch)). It can also be run by hand from the root of this repo, on a test branch:
@@ -280,15 +218,7 @@ Stage 0 needs ShellCheck, shfmt and gitleaks on the PATH, or named in `SHELLCHEC
 Stage 3 needs Docker, a local image registry at `localhost:5001` and the `calendar-notes-gitops` repo next to this one. Set `GITOPS_REPO`, or `git config pipeline.gitopsRepo <gitops-dir>` once, to use another folder. The script prints each stage's result and time, and exits with a non-zero code when a stage fails.
 
 ### Script tests
-`npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in `scripts/tests/fakes/` in place of:
-
-- `npm`
-- `docker`
-- `curl`
-- `git-cliff`
-- gitops's `pin.sh`
-
-So it needs no Docker, registry or cluster. The tests are in `scripts/tests/pipeline-run.bats`, and their conventions in [TESTS.md](TESTS.md). Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
+`npm run test:scripts` tests `pipeline.sh` itself in a throwaway git repo, with mock tools in place of the real ones, so it needs no Docker, registry or cluster. Bats and its helpers are pinned git submodules; to move to a newer bats, check out its new tag in the submodule and commit the change.
 
 ### Starting on a test branch
 Git hooks in `.githooks/` start the pipeline whenever a test branch changes: a commit, a merge or a rebase. A change on any other branch starts nothing, and a commit or merge commit on `main` is refused, because `main` only moves when a run passes. Switch the hooks on once in each copy of the repo:
@@ -317,7 +247,7 @@ After the push, the script hands these to `calendar-notes-gitops`'s `pin.sh`, wh
 
 This run waits for it: `main` moves only when that run passes. When it fails, the version's tag is removed and that repo frees the version's names in the registry, so the next run uses the same version. How the pin and its run work is in that repo's README.
 
-The test image holds the end-to-end tests, built from `e2e.Dockerfile` with only Chromium's headless shell, so `calendar-notes-gitops` needs no copy of this repo. Its Playwright and `@axe-core/playwright` versions must match `package-lock.json`, so change them together. `calendar-notes-gitops` scans it, stopping only on findings that already have a fix, as it is never deployed.
+The test image holds the end-to-end tests, built from `e2e.Dockerfile` with only Chromium's headless shell, so `calendar-notes-gitops` needs no copy of this repo. The comments in `e2e.Dockerfile` say which of its versions change together with `package-lock.json`. `calendar-notes-gitops` scans it, stopping only on findings that already have a fix, as it is never deployed.
 
 ## Commit messages
 
@@ -364,48 +294,11 @@ curl -s http://localhost:5001/v2/calendar-notes-web/tags/list
 ```
 
 ## README pictures
-`media/capture.spec.ts` makes this README's pictures from the sample events, with the clock fixed on one day so each run gives the same pictures:
-
-- `media/screenshot.png`, the week view
-- `media/demo.webm`, a walk through the views that adds an event
-
-Run it after a change to how the app looks, against a built app, as the dev server shows its seed panel:
+After a change to how the app looks, remake `media/screenshot.png` and `media/demo.gif` with the command below, where `<address>` is a built app's, as the dev server shows its seed panel. The GIF needs Docker and a local ffmpeg image, and the command says how to build the image when it is missing. Commit the PNG and the GIF.
 
 ```sh
-npm run build && npx vite preview --port 4173
-BASE_URL=http://localhost:4173 npm run media
+BASE_URL=<address> npm run media && npm run media:gif
 ```
-
-Then turn the recording into `media/demo.gif` with [ffmpeg](https://ffmpeg.org), in one of two ways.
-
-1. **With ffmpeg installed:**
-
-   ```sh
-   ffmpeg -y -i media/demo.webm -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" media/demo.gif
-   ```
-
-2. **With Docker, from a local ffmpeg image** built on the web image's own base, `alpine:3.25`, so it carries Alpine's current fixes rather than an older public ffmpeg image's:
-   1. Build the image from `media/ffmpeg.Dockerfile`:
-
-      ```sh
-      docker build --pull --no-cache -t calendar-notes-ffmpeg:local - < media/ffmpeg.Dockerfile
-      ```
-
-   2. Optionally, scan it with [Trivy](https://trivy.dev) for high and critical findings:
-
-      ```sh
-      trivy image --severity HIGH,CRITICAL calendar-notes-ffmpeg:local
-      ```
-
-   3. Make the GIF with the image, through `media/make-gif.sh`:
-
-      ```sh
-      npm run media:gif
-      ```
-
-   Rebuild the image before the next refresh, rather than reusing an old one: `--no-cache` makes the build install the packages again, so it picks up Alpine's newest fixes even when the base image hasn't changed.
-
-Commit the PNG and the GIF; the WebM is git-ignored.
 
 ## Load test
 `load-test/visit.js` is a [k6](https://grafana.com/docs/k6/latest/) load test of the web server, run by hand against a running stack, such as after a change to `nginx.conf`. It climbs to 50 visitors and fails when any request or check fails, or when 95% of requests take longer than 200 ms:

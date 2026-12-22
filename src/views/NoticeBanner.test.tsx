@@ -8,7 +8,6 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NoticeBanner, NoticeProvider, useNotice } from './NoticeBanner';
 
-// Stands in for any component deep in the page that raises a notice.
 const Raiser = ({ message }: { message: string }) => {
   const { show } = useNotice();
   return (
@@ -20,7 +19,6 @@ const Raiser = ({ message }: { message: string }) => {
 
 const onReload = vi.fn();
 
-// Stands in for the component that raises the update notice once a new version is waiting.
 const UpdateRaiser = () => {
   const { show } = useNotice();
   return (

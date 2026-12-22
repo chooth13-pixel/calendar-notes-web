@@ -3,14 +3,9 @@ import { type CalendarEvent } from '../src/data/event-store';
 import { sampleEvents } from '../src/dev/sample-events';
 import { seedStore } from '../view-timing/seed';
 
-// Makes the README's pictures from the sample events:
-// - `media/screenshot.png`, the week view
-// - `media/demo.webm`, a short walk through the day, week and month views that adds an event
-// The README says how to turn the recording into `media/demo.gif`.
 // Use it as: BASE_URL=<address> npm run media
 
 const shownDay = '2026-12-09';
-// Reason: a fixed clock keeps "today", and so every picture, the same on each run.
 const now = new Date(`${shownDay}T10:00:00`);
 // Reason: the holds pace the recording so a viewer can follow each step; they never wait for the page, which the expect lines do.
 const hold = (ms = 2500) => new Promise((resolve) => setTimeout(resolve, ms));

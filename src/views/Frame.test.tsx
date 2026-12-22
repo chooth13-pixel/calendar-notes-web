@@ -13,7 +13,6 @@ import { EventStoreContext } from '../hooks/event-store-context';
 import { Frame } from './Frame';
 import { NoticeProvider } from './NoticeBanner';
 
-// Stands in for a screen with a bug that shows only on Wednesday 9 December.
 const ScreenBrokenOnTheNinth = () => {
   const { date } = useParams();
   if (date === '2026-12-09') throw new Error('Broken screen');

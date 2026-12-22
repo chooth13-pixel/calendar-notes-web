@@ -34,7 +34,6 @@ async function chooseImportFile(page: Page, file: ImportFile) {
   await chooser.setFiles(file);
 }
 
-// Reason: a second browser session has its own empty storage, like the same calendar opened on another computer.
 async function openOtherBrowser(browser: Browser, baseURL: string) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();

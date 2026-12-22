@@ -18,7 +18,6 @@ import { DataMenu } from './DataMenu';
 import { DayView } from './DayView';
 import { NoticeBanner, NoticeProvider } from './NoticeBanner';
 
-// Reason: a fresh query client per test, so no cache carries over.
 const renderMenu = (store: EventStore, download = vi.fn()) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -61,7 +60,6 @@ const chooseImportFile = (file: File) =>
 
 describe('DataMenu', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
     // Reason: only the clock is faked; noon keeps the day the same in any zone.
     vi.useFakeTimers({

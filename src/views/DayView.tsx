@@ -5,10 +5,6 @@ import { useDayEventsFor } from '../hooks/use-day-events';
 import { useId, useState, type MouseEvent } from 'react';
 import { format, parseISO } from 'date-fns';
 
-/**
- * The day page: the day's events as cards, holidays first. Clicking a card edits its event, and clicking empty space adds one.
- * @example <DayView date="2026-12-09" />
- */
 export const DayView = ({ date }: { date: string }) => {
   const { data: events = [] } = useDayEventsFor(date);
   const id = useId();

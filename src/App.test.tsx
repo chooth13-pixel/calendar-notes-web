@@ -17,7 +17,6 @@ function ShowAddress() {
   return <output aria-label="address">{pathname}</output>;
 }
 
-// The browser's router comes from main.tsx; a test router opens the app at any address.
 async function openAt(address: string) {
   const store = await IndexedDbEventStore.open();
   render(
@@ -33,7 +32,6 @@ const address = () => screen.getByRole('status', { name: 'address' });
 
 describe('App', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
     // Reason: only the clock is faked, so the store's and Testing Library's own timers still run.
     vi.useFakeTimers({
@@ -155,7 +153,6 @@ describe('App', () => {
 
 describe('App frame', () => {
   beforeEach(() => {
-    // Reason: a fresh database per test, so no test sees another test's events.
     globalThis.indexedDB = new IDBFactory();
     // Reason: only the clock is faked, so the store's and Testing Library's own timers still run.
     vi.useFakeTimers({

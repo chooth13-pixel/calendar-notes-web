@@ -1,6 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Reason: the caller passes in the address of the web app to time, so the timing never picks a stack on its own and never starts a server.
 const baseURL = process.env.BASE_URL;
 if (!baseURL) {
   throw new Error(

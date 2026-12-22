@@ -25,7 +25,7 @@ For example, in bats:
 @test "given a new commit after v0.2.0 on main, when the pipeline releases 0.2.1 and pin.sh fails, then the run fails" {
   # Arrange
   set_package_version 0.2.0
-  tag_version 0.2.0
+  tag_and_add_commit 0.2.0
   stub_registry_versions 0.2.0
   stub_registry_answer 404
   export FAKE_PIN_RESULT=1
