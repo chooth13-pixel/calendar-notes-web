@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.49 (2026-12-22)
+
+### Changed
+
+- Trim comments and docs, and name functions for what they do
+
 ## web 1.0.48 (2026-12-22)
 
 ### Other
