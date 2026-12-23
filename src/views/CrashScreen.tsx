@@ -3,10 +3,11 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { today } from '../dates/today';
 
 const views = ['day', 'week', 'month'];
+const base = import.meta.env.BASE_URL;
 
 // Reason: read from the browser's own address rather than the router, as the router itself may be what broke.
 const viewInAddress = () => {
-  const first = window.location.pathname.split('/')[1];
+  const first = window.location.pathname.slice(base.length).split('/')[0];
   return views.includes(first) ? first : 'day';
 };
 
@@ -28,7 +29,7 @@ export const CrashScreen = ({
       </button>
       {/* Reason: a full page load works even when the app's own navigation is what broke. */}
       <a
-        href={`/${viewInAddress()}/${today()}`}
+        href={`${base}${viewInAddress()}/${today()}`}
         className="rounded border border-gray-300 px-3 py-1"
       >
         Go to today

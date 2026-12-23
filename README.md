@@ -29,6 +29,7 @@ What phase 1 taught, across all the repos, is on the [lessons page](https://gith
   - [Seed data](#seed-data)
 - [Views](#views)
 - [Offline opening](#offline-opening)
+- [Demo](#demo)
 - [Code reference](#code-reference)
 - [Pipeline](#pipeline)
   - [Script tests](#script-tests)
@@ -47,6 +48,8 @@ What phase 1 taught, across all the repos, is on the [lessons page](https://gith
 ## See it run
 
 ![Moving between the day, week and month views, then adding an event](media/demo.gif)
+
+Try the [demo on GitHub Pages](https://chooth13-pixel.github.io/calendar-notes-web/), which starts with sample events (see [Demo](#demo)).
 
 ## Getting started
 Needs Node 24 or later.
@@ -68,10 +71,10 @@ Developing needs only this repo: the dev server, `npm run check` and `npm run te
 | `src/views/` | The views and the parts around them: toolbar, event form, data menu, notice banner, crash screen | |
 | `src/hooks/` | React hooks that load and save events through TanStack Query | [hooks](reference/README.md#modules) |
 | `src/dates/` | Calendar-day helpers: today, weeks, months, labels and moving by a day, week or month | [dates](reference/README.md#modules) |
-| `src/dev/` | The dev server's seed panel and sample events | |
+| `src/dev/` | The dev server's seed panel and sample events, and the demo's first-visit samples | |
 | `src/**/*.test.ts(x)`, `src/test-setup.ts` | The other unit tests, next to the code they test, and the setup run before them | [TESTS.md](TESTS.md) |
 | `e2e/` | End-to-end tests, packed into the test image. Each spec imports `test` and `expect` straight from `@playwright/test` | [TESTS.md](TESTS.md) |
-| `scripts/` | The pipeline, its checks, the library scan scripts and a lint rule | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
+| `scripts/` | The pipeline, its checks, the demo publish script, the library scan scripts and a lint rule | [SCRIPTS.md](SCRIPTS.md), [TESTS.md](TESTS.md) |
 | `scripts/tests/` | The tests of the scripts, with their mock tools and pinned copies of bats | [Script tests](#script-tests), [TESTS.md](TESTS.md) |
 | `security/` | The scan review's decisions file | [Scan review](#scan-review) |
 | `media/` | The scripts that make this README's pictures, and the ffmpeg image recipe for its GIF | |
@@ -111,6 +114,7 @@ The end-to-end suite has 28 tests in 9 files, run in the test stack by every `ca
 | `npm run media:gif` | Turns the recording into the README's GIF (see [README pictures](#readme-pictures)) |
 | `npm run time:views` | Times the views and importing with many events stored (see [View timing](#view-timing)) |
 | `npm run build` | Builds the app into `dist/` |
+| `npm run demo:publish` | Builds the demo and publishes it to the `gh-pages` branch (see [Demo](#demo)) |
 | `npm run check:shell` | Lints the shell scripts with ShellCheck and checks their layout with shfmt, and changes nothing (`scripts/shell-checks.sh`) |
 | `npm run format:shell` | Fixes the layout of the shell scripts in place with shfmt |
 | `npm run check:secrets` | Scans every commit for keys, tokens and passwords with gitleaks (`scripts/secret-scan.sh`) |
@@ -148,7 +152,7 @@ At start-up the app asks the browser to make its storage persistent, so only the
 The toolbar's **Data** menu saves every event to `calendar-notes-<YYYY-MM-DD>.json`, and imports such a file, replacing the stored events after asking. Import checks every event and upgrades older schemas first. How imported fields are kept harmless is in [SECURITY.md](SECURITY.md).
 
 ### Seed data
-The dev server (`npm run dev`) shows a small panel at the bottom of the page with a **Reset to samples** button, which replaces every stored event with a sample set around the current week. Reload the page afterwards. A real build drops the seed code altogether, and an end-to-end test checks that on every run.
+The dev server (`npm run dev`) shows a small panel at the bottom of the page with a **Reset to samples** button, which replaces every stored event with a sample set around the current week. Reload the page afterwards. A real build drops the seed code altogether, and an end-to-end test checks that on every run. The demo build keeps only the sample events, loaded on a first visit (see [Demo](#demo)).
 
 ## Views
 The views are React components, styled with [Tailwind CSS](https://tailwindcss.com) 4. Each view has its own address, with the shown date in it, so the back button and bookmarks keep the date:
@@ -168,6 +172,17 @@ Every view, the event form and the data menu are scanned with [axe](https://gith
 
 ## Offline opening
 A service worker, built by [vite-plugin-pwa](https://vite-pwa-org.netlify.app), keeps the page, its script and its styles in the browser, so the app opens even when the web server doesn't answer, with its events from browser storage as always. A new version downloads in the background and waits until **Reload** is tapped in the notice, so an edit in progress is never lost. Browsers allow a service worker only on https or `localhost`, and only a real build makes one, not `npm run dev`. The `offline` end-to-end test checks it.
+
+## Demo
+A copy of the app runs on GitHub Pages at <https://chooth13-pixel.github.io/calendar-notes-web/>, so anyone can try it without a cluster. It is a demo build (`vite build --mode demo`): it is served from the repo's sub-path, and on a first visit it loads the sample events, then remembers in the browser that it did, so they never come back after a visitor deletes them. GitHub Pages sends none of the security headers that nginx adds (see `nginx.conf`), so it is a demo, not the live app.
+
+Publish it by hand from the root of this repo:
+
+```sh
+npm run demo:publish
+```
+
+It builds the demo, copies its page to `404.html`, so that a direct link to a view opens on Pages, and force-pushes the build as the only commit on the `gh-pages` branch. Turn Pages on once in the repo's settings on GitHub: under **Settings > Pages**, choose **Deploy from a branch**, the `gh-pages` branch and the `/ (root)` folder.
 
 ## Code reference
 The code reference in [`reference/`](reference/README.md) lists every export in `src/data`, `src/dates` and `src/hooks`, except tests, with what it does and how to call it. [TypeDoc](https://typedoc.org) builds it from the doc comments above each export, with settings in `typedoc.json`.

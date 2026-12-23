@@ -23,9 +23,15 @@ if (import.meta.env.DEV) {
 
 const store = await openEventStore();
 
+if (import.meta.env.MODE === 'demo') {
+  const { loadSamplesOnFirstVisit } =
+    await import('./dev/load-samples-on-first-visit');
+  await loadSamplesOnFirstVisit(store, new Date());
+}
+
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <App store={store} />
     </BrowserRouter>
   </StrictMode>,

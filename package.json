@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "media": "playwright test --config media/playwright.config.ts",
     "media:gif": "media/make-gif.sh",
+    "demo:publish": "scripts/publish-demo.sh",
     "time:views": "playwright test --config view-timing/playwright.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
