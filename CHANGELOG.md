@@ -2,6 +2,12 @@
 
 Each release's changes, newest first. The pipeline adds a section for each release, built from the commit messages (see README.md, Commit messages).
 
+## web 1.0.52 (2026-12-24)
+
+### Added
+
+- Show an error when the stored events can't be opened
+
 ## web 1.0.51 (2026-12-23)
 
 ### Added
