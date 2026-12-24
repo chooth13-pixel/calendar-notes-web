@@ -166,7 +166,7 @@ The views are React components, styled with [Tailwind CSS](https://tailwindcss.c
 | `/month` | Goes to `/month/<today>` |
 | `/month/<date>` | The month view for the month that holds that date |
 
-A date in the address that isn't a real day, such as `/day/2026-11-31`, goes to today's view of the same kind, with a notice. A view that breaks while drawing shows a crash screen below a working toolbar, with **Reload** and **Go to today**, instead of a blank page.
+A date in the address that isn't a real day, such as `/day/2026-11-31`, goes to today's view of the same kind, with a notice. A view that breaks while drawing shows a crash screen below a working toolbar, with **Reload** and **Go to today**, instead of a blank page. When the stored events can't be opened at startup, the crash screen shows on its own.
 
 Every view, the event form and the data menu are scanned with [axe](https://github.com/dequelabs/axe-core) against WCAG 2.2 AA on each end-to-end run, and a keyboard-only test adds and opens an event without a mouse (`e2e/accessibility.spec.ts`).
 

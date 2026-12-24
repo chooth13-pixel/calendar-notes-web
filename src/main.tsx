@@ -1,10 +1,6 @@
 import './index.css';
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import App from './App';
 import { requestPersistentStorage } from './data/persistent-storage';
-import { openEventStore } from './data/open-event-store';
-import { BrowserRouter } from 'react-router';
+import { startApp } from './start-app';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -21,18 +17,4 @@ if (import.meta.env.DEV) {
   );
 }
 
-const store = await openEventStore();
-
-if (import.meta.env.MODE === 'demo') {
-  const { loadSamplesOnFirstVisit } =
-    await import('./dev/load-samples-on-first-visit');
-  await loadSamplesOnFirstVisit(store, new Date());
-}
-
-createRoot(root).render(
-  <StrictMode>
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <App store={store} />
-    </BrowserRouter>
-  </StrictMode>,
-);
+await startApp(root);
